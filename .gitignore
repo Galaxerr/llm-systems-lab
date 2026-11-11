@@ -1,39 +1,32 @@
-# Python bytecode and caches
+# Python
 __pycache__/
 *.py[cod]
-*.pyd
-
-# Virtual environments
-.venv/
-venv/
-env/
-ENV/
-
-# Package/build artifacts
+*.egg-info/
 build/
 dist/
-*.egg-info/
-.eggs/
-
-# Test and coverage outputs
 .pytest_cache/
-.mypy_cache/
 .ruff_cache/
 .coverage
-.coverage.*
 htmlcov/
 
-# Type checker / lint cache
-.pytype/
-.nox/
-.tox/
-
-# Editor and OS files
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
-
-# Local environment/config files
+# Local environments and editor files
+.venv/
+venv/
 .env
 .env.*
+!.env.example
+.idea/
+.vscode/
+
+# Downloaded or locally supplied text samples
+# Review provenance/redistribution rights before making datasets public.
+data/*.txt
+
+# Future large model artifacts and benchmark scratch files
+checkpoints/
+models/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+experiments/results/

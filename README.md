@@ -1,0 +1,139 @@
+# LLM from scratch Project
+
+**Building a small GPT-style language model from first principles, with an emphasis on correctness, explainability, and reproducible experiments.**
+
+## Why I'm building this
+
+I use language models as engineering tools, but I don't want the architectures behind them to remain a black box. This project is my way of understanding what happens between raw text and a generated token: how text becomes numerical representations, how attention moves information between positions, and how those operations eventually become a trainable autoregressive model.
+
+I'm following *Build a Large Language Model (From Scratch)* by Sebastian Raschka as a learning foundation, then developing a separately organized Python project around the implementations. The aim is to demonstrate not only that I can write PyTorch modules, but also that I can verify their behavior, explain design decisions, and eventually measure their performance under reproducible conditions.
+
+This is an educational and ML-systems engineering project, **not** an attempt to claim a frontier-scale model or a novel transformer architecture. The model has **not** been pretrained at this stage.
+
+## Current scope
+
+| Component | Status | Location |
+| --- | --- | --- |
+| GPT-2 tokenization through `tiktoken` | Implemented (uses an existing tokenizer) | `src/dataset.py` |
+| Sliding-window input/next-token targets | Implemented | `src/dataset.py` |
+| Token and positional embeddings | Demonstrated using `torch.nn.Embedding` | `experiments/02_attention_pipeline.py` |
+| Basic, untrained dot-product attention | Demonstration | `experiments/01_attention_basics.py` |
+| Trainable self-attention | Implemented | `src/attention.py` |
+| Causal self-attention | Implemented | `src/attention.py` |
+| Multi-head causal attention | Implemented | `src/attention.py` |
+| Automated unit and invariant tests | Included; run locally | `tests/` |
+| Transformer blocks and GPT model | Planned (Chapter 4) | — |
+| Pretraining and text generation | Planned (Chapter 5) | — |
+| Attention performance benchmarks and original investigations | Planned | — |
+| CI pipeline | Planned | — |
+
+**Important:** These status labels describe the code in this scaffold. When integrating it into an existing repository, update the table to reflect only what has actually been merged and verified.
+
+## Repository structure
+
+```text
+llm-systems-lab/
+├── data/
+│   └── README.md               # Dataset provenance and local setup
+├── docs/
+│   ├── ARCHITECTURE.md          # Data flow and module boundaries
+│   └── IMPLEMENTATION_GUIDE.md # Step-by-step explanations
+├── experiments/
+│   ├── 01_attention_basics.py   # Chapter 3.3: attention math
+│   └── 02_attention_pipeline.py # Chapter 2 + Chapter 3 end-to-end demo
+├── src/
+│   ├── dataset.py              # GPTDatasetV1, create_dataloader_v1
+│   └── attention.py            # Self, causal, and multi-head attention
+├── tests/                      # Unit and behavioral checks
+├── .gitignore
+├── LICENSE                     # Apache License 2.0
+├── THIRD_PARTY_NOTICES.md      # Upstream acknowledgments
+└── pyproject.toml              # Install and local development tooling
+```
+
+`src/` contains **exactly two source modules**: `dataset.py` for reusable data preparation and `attention.py` for the Chapter 3 neural-network layers. Both are installed as importable Python modules (`from dataset import ...`, `from attention import ...`). Token and positional embeddings are instantiated directly with PyTorch in the experiment, as in the Chapter 2 exercise; there is no `embeddings.py` abstraction. Runnable demonstrations belong in `experiments/`, tests in `tests/`, and explanations in `docs/`.
+
+## Quickstart
+
+Requires Python 3.10 or newer. From the repository root:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+```
+
+On Windows, activate the environment using `.venv\Scripts\activate` instead.
+
+Place your existing copy of **The Verdict** at `data/the-verdict.txt`. If it is currently named `the_verdict.txt`, either rename it or specify its path with `--data`. See [data/README.md](data/README.md) for the source and publication considerations.
+
+Explore basic attention without trainable parameters:
+
+```bash
+python experiments/01_attention_basics.py
+```
+
+Run tokenization, embeddings, and multi-head causal attention together:
+
+```bash
+python experiments/02_attention_pipeline.py --data data/the-verdict.txt
+```
+
+The default pipeline experiment uses 8 sequences of 4 tokens with 256-dimensional embeddings and 8 attention heads. It should report:
+
+```text
+Token ID batch:      (8, 4)
+Next-token targets:  (8, 4)
+Input embeddings:    (8, 4, 256)
+Attention output:    (8, 4, 256)
+```
+
+Run tests locally (no CI configured yet):
+
+```bash
+python -m pytest -q
+python -m ruff check .
+```
+
+The tests use synthetic text-token IDs and tensors, so they do not need the novel text file or pretrained model weights.
+
+## How the current system works
+
+```text
+Text file
+  → GPT-2 BPE tokenizer (tiktoken)
+  → sliding windows of token IDs and one-token-shifted targets
+  → token embeddings + learned positional embeddings
+  → query/key/value projections
+  → scaled dot-product attention + causal mask
+  → multi-head contextualized token representations
+```
+
+The final tensor is **not** a generated word or a probability distribution. It is the output of an untrained attention module. Chapter 4 adds the rest of the GPT architecture; Chapter 5 introduces training and generation.
+
+See [architecture](docs/ARCHITECTURE.md) and the [implementation guide](docs/IMPLEMENTATION_GUIDE.md) for details, tensor shapes, and explanations of each file.
+
+## Planned engineering direction
+
+Once a small model can train and generate text, the next goal is to **compare the correctness and performance of causal-attention implementations on constrained hardware**. Potential investigations include manual versus optimized PyTorch attention, sequence-length scaling, memory use, and KV-cache trade-offs. These are future experiments, not measured results or current project achievements.
+
+Measurements will be published only with reproducible settings, hardware details, correctness checks, and limitations. No performance claims are made at this stage.
+
+## Sources, attribution, and licensing
+
+The primary learning resource is:
+
+- **Sebastian Raschka**, *Build a Large Language Model (From Scratch)*, Manning, ISBN 978-1633437166. [Book](https://www.manning.com/books/build-a-large-language-model-from-scratch) · [Official code](https://github.com/rasbt/LLMs-from-scratch) · [Citation metadata](https://github.com/rasbt/LLMs-from-scratch/blob/main/CITATION.cff).
+
+The code in this repository is adapted and reorganized from these specific official materials:
+
+- **Chapter 2**, [Working with Text Data notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/ch02.ipynb) and [DataLoader summary notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/dataloader.ipynb): GPT-2 BPE use, sliding-window next-token datasets, embeddings.
+- **Chapter 3**, [Coding Attention Mechanisms notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/ch03.ipynb) and [Multi-head attention summary notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/multihead-attention.ipynb): simplified attention, self-attention, causal masking, multi-head attention.
+
+Additional software and source context:
+
+- [PyTorch](https://pytorch.org/docs/stable/index.html): tensor operations, neural-network layers, autograd, and dataset utilities.
+- [OpenAI `tiktoken`](https://github.com/openai/tiktoken): the existing GPT-2 BPE tokenizer used here; this project does not implement that tokenizer from scratch.
+- **Edith Wharton**, *The Verdict*: the sample literary text used by the book. This project expects a locally provided copy and does not include the text in the scaffold. See [data/README.md](data/README.md).
+
+Raschka's official code repository is licensed under the [Apache License 2.0](https://github.com/rasbt/LLMs-from-scratch/blob/main/LICENSE.txt). This repository includes an Apache 2.0 license copy and attribution to upstream material in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The source modules are **adaptations**, not presented as independently invented algorithms. Any later independent experiments and modifications should be clearly distinguished from the tutorial baseline.

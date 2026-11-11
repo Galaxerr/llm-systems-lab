@@ -1,77 +1,87 @@
-import tiktoken
+"""Chapter 2 next-token datasets, adapted from Raschka's LLMs-from-scratch.
+
+Upstream: https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/dataloader.ipynb
+Changes: validation, annotations, and isolation of tokenization from model code.
+"""
+
+from typing import Protocol
+
 import torch
-from torch.utils.data import Dataset, DataLoader
-from pathlib import Path
+from torch import Tensor
+from torch.utils.data import DataLoader, Dataset
+
+
+class Tokenizer(Protocol):
+    """Minimal interface needed by GPTDatasetV1."""
+
+    def encode(self, text: str, *, allowed_special: set[str]) -> list[int]: ...
 
 
 class GPTDatasetV1(Dataset):
-    def __init__(self, txt, tokenizer, max_length, stride):
-        self.input_ids = []
-        self.target_ids = []
+    """Build overlapping input/target windows for next-token prediction.
 
-        # Tokenize the entire text
-        token_ids = tokenizer.encode(txt, allowed_special={"<|endoftext|>"})
+    For input IDs [10, 11, 12, 13], target IDs are [11, 12, 13, 14].
+    The final target is read from the next token in the original corpus.
+    """
 
-        # Use a sliding window to chunk the book into overlapping sequences of max_length
-        for i in range(0, len(token_ids) - max_length, stride):
-            input_chunk = token_ids[i:i + max_length]
-            target_chunk = token_ids[i + 1: i + max_length + 1]
-            self.input_ids.append(torch.tensor(input_chunk))
-            self.target_ids.append(torch.tensor(target_chunk))
+    def __init__(
+        self,
+        txt: str,
+        tokenizer: Tokenizer,
+        max_length: int,
+        stride: int,
+    ) -> None:
+        if max_length < 1:
+            raise ValueError("max_length must be positive")
+        if stride < 1:
+            raise ValueError("stride must be positive")
 
-    def __len__(self):
+        token_ids = tokenizer.encode(
+            txt,
+            allowed_special={"<|endoftext|>"},
+        )
+        if len(token_ids) <= max_length:
+            raise ValueError(
+                "Not enough tokens: need at least max_length + 1 token IDs"
+            )
+
+        self.input_ids: list[Tensor] = []
+        self.target_ids: list[Tensor] = []
+
+        for start in range(0, len(token_ids) - max_length, stride):
+            input_chunk = token_ids[start : start + max_length]
+            target_chunk = token_ids[start + 1 : start + max_length + 1]
+            self.input_ids.append(torch.tensor(input_chunk, dtype=torch.long))
+            self.target_ids.append(torch.tensor(target_chunk, dtype=torch.long))
+
+    def __len__(self) -> int:
         return len(self.input_ids)
 
-    def __getitem__(self, idx):
-        return self.input_ids[idx], self.target_ids[idx]
+    def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
+        return self.input_ids[index], self.target_ids[index]
 
 
-def create_dataloader_v1(txt, batch_size, max_length, stride,
-                         shuffle=True, drop_last=True, num_workers=0):
-    # Initialize the tokenizer
+def create_dataloader_v1(
+    txt: str,
+    batch_size: int,
+    max_length: int,
+    stride: int,
+    shuffle: bool = True,
+    drop_last: bool = True,
+    num_workers: int = 0,
+) -> DataLoader:
+    """Use the existing GPT-2 BPE tokenizer and batch overlapping windows."""
+    import tiktoken
+
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+
     tokenizer = tiktoken.get_encoding("gpt2")
-
-    # Create dataset
     dataset = GPTDatasetV1(txt, tokenizer, max_length, stride)
-
-    # Create dataloader
-    dataloader = DataLoader(
-        dataset, batch_size=batch_size, shuffle=shuffle, drop_last=drop_last, num_workers=num_workers)
-
-    return dataloader
-
-def main():
-    data_path = Path(__file__).resolve().parent.parent / "data" / "the-verdict.txt"
-    raw_text = data_path.read_text(encoding="utf-8")
-
-    vocab_size = 50257
-    output_dim = 256
-    context_length = 1024
-
-
-    token_embedding_layer = torch.nn.Embedding(vocab_size, output_dim)
-    pos_embedding_layer = torch.nn.Embedding(context_length, output_dim)
-
-    batch_size = 8
-    max_length = 4
-    dataloader = create_dataloader_v1(
-        raw_text,
+    return DataLoader(
+        dataset,
         batch_size=batch_size,
-        max_length=max_length,
-        stride=max_length
+        shuffle=shuffle,
+        drop_last=drop_last,
+        num_workers=num_workers,
     )
-
-    for batch in dataloader:
-        x, y = batch
-
-        token_embeddings = token_embedding_layer(x)
-        pos_embeddings = pos_embedding_layer(torch.arange(max_length))
-
-        input_embeddings = token_embeddings + pos_embeddings
-
-        break
-
-    print(input_embeddings.shape)
-
-if __name__ == "__main__":
-    main()
