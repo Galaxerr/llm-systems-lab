@@ -13,7 +13,8 @@ text ──GPT-2 BPE────► integer token IDs ──sliding window──
                           │                                       │
                           └───────────────────────────────────────┘
                                                                   │
-                             experiments/02_attention_pipeline.py       ▼
+                                                                  ▼
+                              src/gpt.py GPTModel embeddings
                               token embeddings + position embeddings
                                                    (B, T, D)
                                                        │
@@ -48,7 +49,7 @@ text ──GPT-2 BPE────► integer token IDs ──sliding window──
 - `GPTModel` owns the token and positional `nn.Embedding` layers; the earlier pipeline experiment constructs equivalent layers directly to demonstrate the Chapter 2 stage.
 - `experiments/`: executable teaching demos and controlled model-size checks. Experiments import production modules, not the other way around.
 - `tests/`: fast, synthetic checks for shapes, gradients, causal invariance, shifted targets, context validation, and generation.
-- `docs/`: explanations and the source ledger. No executable experiment code.
+- `docs/`: explanations. No executable experiment code.
 
 ## Tensor shapes for the initial configuration
 

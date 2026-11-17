@@ -38,10 +38,9 @@ This is an educational and ML-systems engineering project, **not** an attempt to
 ```text
 llm-systems-lab/
 ├── data/
-│   └── README.md               # Dataset provenance and local setup
+│   └── the_verdict.txt         # Sample text used by the pipeline
 ├── docs/
-│   ├── ARCHITECTURE.md          # Data flow and module boundaries
-│   └── IMPLEMENTATION_GUIDE.md # Step-by-step explanations
+│   └── ARCHITECTURE.md          # Data flow and module boundaries
 ├── experiments/
 │   ├── 01_attention_basics.py   # Chapter 3.3: attention math
 │   ├── 02_attention_pipeline.py # Chapter 2 + Chapter 3 end-to-end demo
@@ -62,17 +61,18 @@ llm-systems-lab/
 
 ## Quickstart
 
-Requires Python 3.10 or newer. From the repository root:
+Requires Python 3.14 or newer. From the repository root:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -e '.[dev]'
+python -m pip install -e .
 ```
 
 On Windows, activate the environment using `.venv\Scripts\activate` instead.
 
-Place your existing copy of **The Verdict** at `data/the-verdict.txt`. If it is currently named `the_verdict.txt`, either rename it or specify its path with `--data`. See [data/README.md](data/README.md) for the source and publication considerations.
+The repository includes the sample text at `data/the_verdict.txt`. Pass that path
+explicitly to the pipeline experiment:
 
 Explore basic attention without trainable parameters:
 
@@ -83,7 +83,7 @@ python experiments/01_attention_basics.py
 Run tokenization, embeddings, and multi-head causal attention together:
 
 ```bash
-python experiments/02_attention_pipeline.py --data data/the-verdict.txt
+python experiments/02_attention_pipeline.py --data data/the_verdict.txt
 ```
 
 Generate a short continuation from the untrained Chapter 4 model:
@@ -114,10 +114,10 @@ Run tests locally (no CI configured yet):
 
 ```bash
 python -m pytest -q
-python -m ruff check .
 ```
 
-The tests use synthetic text-token IDs and tensors, so they do not need the novel text file or pretrained model weights.
+The tests use synthetic text-token IDs and tensors, so they do not need the sample
+text or pretrained model weights.
 
 ## How the current system works
 
@@ -139,7 +139,7 @@ produced by an untrained model. Greedy decoding can append tokens, though
 the resulting text is not expected to be meaningful. Chapter 5 introduces training
 and pretrained-weight workflows.
 
-See [architecture](docs/ARCHITECTURE.md) and the [implementation guide](docs/IMPLEMENTATION_GUIDE.md) for details, tensor shapes, and explanations of each file.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and tensor shapes.
 
 ## Planned engineering direction
 
@@ -162,6 +162,6 @@ Additional software and source context:
 
 - [PyTorch](https://pytorch.org/docs/stable/index.html): tensor operations, neural-network layers, autograd, and dataset utilities.
 - [OpenAI `tiktoken`](https://github.com/openai/tiktoken): the existing GPT-2 BPE tokenizer used here; this project does not implement that tokenizer from scratch.
-- **Edith Wharton**, *The Verdict*: the sample literary text used by the book. This project expects a locally provided copy and does not include the text in the scaffold. See [data/README.md](data/README.md).
+- **Edith Wharton**, *The Verdict*: the sample literary text used by the book and included at `data/the_verdict.txt`.
 
-Raschka's official code repository is licensed under the [Apache License 2.0](https://github.com/rasbt/LLMs-from-scratch/blob/main/LICENSE.txt). This repository includes an Apache 2.0 license copy and attribution to upstream material in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The source modules are **adaptations**, not presented as independently invented algorithms. Any later independent experiments and modifications should be clearly distinguished from the tutorial baseline.
+Raschka's official code repository is licensed under the [Apache License 2.0](https://github.com/rasbt/LLMs-from-scratch/blob/main/LICENSE.txt). This repository includes an Apache 2.0 license copy in [LICENSE](LICENSE) and attribution to upstream material in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The source modules are **adaptations**, not presented as independently invented algorithms. Any later independent experiments and modifications should be clearly distinguished from the tutorial baseline.
