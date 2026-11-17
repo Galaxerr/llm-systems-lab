@@ -3,7 +3,7 @@ import torch
 from torch import nn
 import matplotlib.pyplot as plt
 
-from gpt import GELU, DummyGPTModel, GPT_CONFIG_124M, ExampleDeepNeuralNetwork, FeedForward, LayerNorm, TransformerBlock
+from gpt import GELU, DummyGPTModel, GPT_CONFIG_124M, ExampleDeepNeuralNetwork, FeedForward, GPTModel, LayerNorm, TransformerBlock, calculate_size, get_config
 
 def print_gradients(model, x):
     # Forward pass
@@ -127,6 +127,21 @@ def main():
 
     print("Input shape:", x.shape)
     print("Output shape:", output.shape)
+
+    torch.manual_seed(123)
+    model = GPTModel(GPT_CONFIG_124M)
+
+    out = model(batch)
+    print("Input batch:\n", batch)
+    print("\nOutput shape:", out.shape)
+    print(out)
+
+    for model_abbrev in ("small", "medium", "large", "xl"):
+        model_name = f"gpt2-{model_abbrev}"
+        CONFIG = get_config(GPT_CONFIG_124M, model_name=model_name)
+        model = GPTModel(CONFIG)
+        print(f"\n\n{model_name}:")
+        calculate_size(model)
 
 if __name__ == "__main__":
     main()

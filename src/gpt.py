@@ -4,14 +4,60 @@ import torch.nn as nn
 from attention import MultiHeadAttention
 
 GPT_CONFIG_124M = {
-    "vocab_size": 50257,    # Vocabulary size
-    "context_length": 1024, # Context length
-    "emb_dim": 768,         # Embedding dimension
-    "n_heads": 12,          # Number of attention heads
-    "n_layers": 12,         # Number of layers
-    "drop_rate": 0.1,       # Dropout rate
-    "qkv_bias": False       # Query-Key-Value bias
+    "vocab_size": 50257,
+    "context_length": 1024,
+    "emb_dim": 768,
+    "n_heads": 12,
+    "n_layers": 12,
+    "drop_rate": 0.1,
+    "qkv_bias": False
 }
+
+
+def get_config(base_config, model_name="gpt2-small"):
+    GPT_CONFIG = base_config.copy()
+
+    if model_name == "gpt2-small":
+        GPT_CONFIG["emb_dim"] = 768
+        GPT_CONFIG["n_layers"] = 12
+        GPT_CONFIG["n_heads"] = 12
+
+    elif model_name == "gpt2-medium":
+        GPT_CONFIG["emb_dim"] = 1024
+        GPT_CONFIG["n_layers"] = 24
+        GPT_CONFIG["n_heads"] = 16
+
+    elif model_name == "gpt2-large":
+        GPT_CONFIG["emb_dim"] = 1280
+        GPT_CONFIG["n_layers"] = 36
+        GPT_CONFIG["n_heads"] = 20
+
+    elif model_name == "gpt2-xl":
+        GPT_CONFIG["emb_dim"] = 1600
+        GPT_CONFIG["n_layers"] = 48
+        GPT_CONFIG["n_heads"] = 25
+
+    else:
+        raise ValueError(f"Incorrect model name {model_name}")
+
+    return GPT_CONFIG
+
+
+def calculate_size(model): # based on chapter code
+    
+    total_params = sum(p.numel() for p in model.parameters())
+    print(f"Total number of parameters: {total_params:,}")
+
+    total_params_gpt2 =  total_params - sum(p.numel() for p in model.out_head.parameters())
+    print(f"Number of trainable parameters considering weight tying: {total_params_gpt2:,}")
+    
+    # Calculate the total size in bytes (assuming float32, 4 bytes per parameter)
+    total_size_bytes = total_params * 4
+    
+    # Convert to megabytes
+    total_size_mb = total_size_bytes / (1024 * 1024)
+    
+    print(f"Total size of the model: {total_size_mb:.2f} MB")
 
 class DummyGPTModel(nn.Module):
     def __init__(self, cfg):
@@ -150,3 +196,29 @@ class TransformerBlock(nn.Module):
         x = x + shortcut  # Add the original input back
 
         return x
+
+class GPTModel(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        self.tok_emb = nn.Embedding(cfg["vocab_size"], cfg["emb_dim"])
+        self.pos_emb = nn.Embedding(cfg["context_length"], cfg["emb_dim"])
+        self.drop_emb = nn.Dropout(cfg["drop_rate"])
+        
+        self.trf_blocks = nn.Sequential(
+            *[TransformerBlock(cfg) for _ in range(cfg["n_layers"])])
+        
+        self.final_norm = LayerNorm(cfg["emb_dim"])
+        self.out_head = nn.Linear(
+            cfg["emb_dim"], cfg["vocab_size"], bias=False
+        )
+
+    def forward(self, in_idx):
+        batch_size, seq_len = in_idx.shape
+        tok_embeds = self.tok_emb(in_idx)
+        pos_embeds = self.pos_emb(torch.arange(seq_len, device=in_idx.device))
+        x = tok_embeds + pos_embeds  # Shape [batch_size, num_tokens, emb_size]
+        x = self.drop_emb(x)
+        x = self.trf_blocks(x)
+        x = self.final_norm(x)
+        logits = self.out_head(x)
+        return logits
