@@ -1,6 +1,6 @@
-# Architecture through Chapter 3
+# Architecture through Chapter 4
 
-This document describes implemented components only; full GPT model and training are planned, not yet present.
+This document describes implemented components only; training and pretrained weights are planned, not yet present.
 
 ## Data flow
 
@@ -27,6 +27,15 @@ text ──GPT-2 BPE────► integer token IDs ──sliding window──
                                         concatenate heads + out_proj
                                                        │
                                                    (B, T, D)
+                                                       │
+                              src/gpt.py TransformerBlock × 12
+                              pre-norm attention + feed-forward residuals
+                                                       │
+                                      final LayerNorm + output head
+                                                       │
+                                      vocabulary logits (B, T, V)
+                                                       │
+                                  greedy autoregressive generation
 ```
 
 `B` is batch size, `T` is sequence length, `D` is embedding dimension, `H` is number of heads, and `d_head = D / H`.
@@ -35,9 +44,10 @@ text ──GPT-2 BPE────► integer token IDs ──sliding window──
 
 - `src/dataset.py`: reusable dataset class and GPT-2 tokenizer integration. No file loading or runnable demonstration at import time.
 - `src/attention.py`: reusable PyTorch attention modules. They take tensors and return tensors; they do not read files, print metrics, or depend on the example text.
-- Token and positional `nn.Embedding` layers are constructed in the experiment, reflecting the current Chapter 2 stage rather than a new source module.
-- `experiments/`: executable teaching demos and future controlled benchmarks. Experiments import production modules, not the other way around.
-- `tests/`: fast, synthetic checks for shapes, gradients, causal invariance, and shifted targets.
+- `src/gpt.py`: reusable Chapter 4 decoder-only GPT components: normalization, GELU, feed-forward layers, transformer blocks, the GPT model, and simple greedy generation. It does not tokenize text or instantiate a model at import time.
+- `GPTModel` owns the token and positional `nn.Embedding` layers; the earlier pipeline experiment constructs equivalent layers directly to demonstrate the Chapter 2 stage.
+- `experiments/`: executable teaching demos and controlled model-size checks. Experiments import production modules, not the other way around.
+- `tests/`: fast, synthetic checks for shapes, gradients, causal invariance, shifted targets, context validation, and generation.
 - `docs/`: explanations and the source ledger. No executable experiment code.
 
 ## Tensor shapes for the initial configuration
@@ -52,6 +62,7 @@ text ──GPT-2 BPE────► integer token IDs ──sliding window──
 | Attention scores | `(8, 8, 4, 4)` |
 | Concatenated head outputs | `(8, 4, 256)` |
 | Output projection | `(8, 4, 256)` |
+| GPT vocabulary logits (124M-style config) | `(8, 4, 50257)` |
 
 ## Attention mathematics
 
@@ -69,8 +80,33 @@ Z = dropout(A) @ V
 
 For multi-head attention, independently projected head results `Z_1 ... Z_H` are concatenated and passed through a final trainable linear projection.
 
+## GPT block and generation
+
+The Chapter 4 model uses GPT-2-style configuration defaults:
+
+| Setting | Value |
+| --- | ---: |
+| Vocabulary size | 50,257 |
+| Context length | 1,024 |
+| Embedding dimension | 768 |
+| Transformer blocks | 12 |
+| Attention heads | 12 |
+| Dropout | 0.1 |
+
+Each transformer block applies layer normalization before causal multi-head attention
+and before a two-layer feed-forward network with a fourfold hidden expansion. Both
+sub-layers use residual connections. A final layer normalization and untied linear
+output head produce one vocabulary logit vector per input token.
+
+`generate_text_simple` performs greedy autoregressive decoding: it crops the running
+sequence to the requested context size, evaluates only the final position, selects
+the highest-logit token, and appends it. The caller should put the model in evaluation
+mode so dropout is disabled. The model and generation helper are untrained, so output
+is not expected to be meaningful.
+
 ## Deliberate omissions
 
-- A complete GPT architecture, final vocabulary logits, a loss function, an optimizer, and a training loop have **not** been implemented.
-- No text generation, model checkpoints, pretrained weights, training metrics, real benchmarks, or CI workflow are included.
+- A loss function, optimizer, and training loop have **not** been implemented.
+- No model checkpoints, pretrained weights, training metrics, real benchmarks, or CI workflow are included.
+- `experiments/04_model_sizes.py` counts GPT-2-family parameters on the meta device; it does not allocate or train those models. Counts are for the current untied output head and exclude activations, optimizer state, and runtime overhead.
 - There is no claim of a novel attention architecture. Components are chapter-aligned implementations adapted from the credited reference.

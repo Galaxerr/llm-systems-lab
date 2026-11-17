@@ -16,14 +16,18 @@ This is an educational and ML-systems engineering project, **not** an attempt to
 | --- | --- | --- |
 | GPT-2 tokenization through `tiktoken` | Implemented (uses an existing tokenizer) | `src/dataset.py` |
 | Sliding-window input/next-token targets | Implemented | `src/dataset.py` |
-| Token and positional embeddings | Demonstrated using `torch.nn.Embedding` | `experiments/02_attention_pipeline.py` |
+| Token and positional embeddings | Demonstrated in the pipeline and implemented in `GPTModel` | `experiments/02_attention_pipeline.py`, `src/gpt.py` |
 | Basic, untrained dot-product attention | Demonstration | `experiments/01_attention_basics.py` |
 | Trainable self-attention | Implemented | `src/attention.py` |
 | Causal self-attention | Implemented | `src/attention.py` |
 | Multi-head causal attention | Implemented | `src/attention.py` |
+| Layer normalization, GELU, and feed-forward network | Implemented | `src/gpt.py` |
+| Pre-norm residual transformer blocks | Implemented | `src/gpt.py` |
+| GPT model and vocabulary logits | Implemented (untrained) | `src/gpt.py` |
+| Greedy autoregressive generation | Implemented (untrained) | `src/gpt.py` |
 | Automated unit and invariant tests | Included; run locally | `tests/` |
-| Transformer blocks and GPT model | Planned (Chapter 4) | — |
-| Pretraining and text generation | Planned (Chapter 5) | — |
+| Pretraining and trained text generation | Planned (Chapter 5) | — |
+| GPT-2 family parameter-size accounting | Demonstrated without weight allocation | `experiments/04_model_sizes.py` |
 | Attention performance benchmarks and original investigations | Planned | — |
 | CI pipeline | Planned | — |
 
@@ -40,10 +44,13 @@ llm-systems-lab/
 │   └── IMPLEMENTATION_GUIDE.md # Step-by-step explanations
 ├── experiments/
 │   ├── 01_attention_basics.py   # Chapter 3.3: attention math
-│   └── 02_attention_pipeline.py # Chapter 2 + Chapter 3 end-to-end demo
+│   ├── 02_attention_pipeline.py # Chapter 2 + Chapter 3 end-to-end demo
+│   ├── 03_gpt_generation.py     # Chapter 4: untrained greedy generation
+│   └── 04_model_sizes.py        # Chapter 4: GPT-2 parameter accounting
 ├── src/
 │   ├── dataset.py              # GPTDatasetV1, create_dataloader_v1
-│   └── attention.py            # Self, causal, and multi-head attention
+│   ├── attention.py            # Self, causal, and multi-head attention
+│   └── gpt.py                  # Chapter 4 GPT model and generation
 ├── tests/                      # Unit and behavioral checks
 ├── .gitignore
 ├── LICENSE                     # Apache License 2.0
@@ -51,7 +58,7 @@ llm-systems-lab/
 └── pyproject.toml              # Install and local development tooling
 ```
 
-`src/` contains **exactly two source modules**: `dataset.py` for reusable data preparation and `attention.py` for the Chapter 3 neural-network layers. Both are installed as importable Python modules (`from dataset import ...`, `from attention import ...`). Token and positional embeddings are instantiated directly with PyTorch in the experiment, as in the Chapter 2 exercise; there is no `embeddings.py` abstraction. Runnable demonstrations belong in `experiments/`, tests in `tests/`, and explanations in `docs/`.
+`src/` contains reusable modules for data preparation, Chapter 3 attention, and the Chapter 4 GPT model. They are installed as importable Python modules (`from dataset import ...`, `from attention import ...`, `from gpt import ...`). Token and positional embeddings are owned by `GPTModel`; there is no separate `embeddings.py` abstraction. Runnable demonstrations belong in `experiments/`, tests in `tests/`, and explanations in `docs/`.
 
 ## Quickstart
 
@@ -77,6 +84,21 @@ Run tokenization, embeddings, and multi-head causal attention together:
 
 ```bash
 python experiments/02_attention_pipeline.py --data data/the-verdict.txt
+```
+
+Generate a short continuation from the untrained Chapter 4 model:
+
+```bash
+python experiments/03_gpt_generation.py --prompt 'Every effort moves you'
+```
+
+The output is deterministic for the experiment's fixed seed but is not expected to
+be meaningful because the model has random, untrained weights.
+
+Count GPT-2-family parameters without allocating their weights:
+
+```bash
+python experiments/04_model_sizes.py
 ```
 
 The default pipeline experiment uses 8 sequences of 4 tokens with 256-dimensional embeddings and 8 attention heads. It should report:
@@ -107,9 +129,15 @@ Text file
   → query/key/value projections
   → scaled dot-product attention + causal mask
   → multi-head contextualized token representations
+  → pre-norm transformer blocks with feed-forward residuals
+  → vocabulary logits
+  → optional greedy autoregressive decoding
 ```
 
-The final tensor is **not** a generated word or a probability distribution. It is the output of an untrained attention module. Chapter 4 adds the rest of the GPT architecture; Chapter 5 introduces training and generation.
+The model's final tensor contains vocabulary logits for each input position, but it is
+produced by an untrained model. Greedy decoding can append tokens, though
+the resulting text is not expected to be meaningful. Chapter 5 introduces training
+and pretrained-weight workflows.
 
 See [architecture](docs/ARCHITECTURE.md) and the [implementation guide](docs/IMPLEMENTATION_GUIDE.md) for details, tensor shapes, and explanations of each file.
 
