@@ -3,7 +3,7 @@ import torch
 from torch import nn
 import matplotlib.pyplot as plt
 
-from gpt import GELU, DummyGPTModel, GPT_CONFIG_124M, ExampleDeepNeuralNetwork, FeedForward, GPTModel, LayerNorm, TransformerBlock, calculate_size, get_config
+from gpt import GELU, DummyGPTModel, GPT_CONFIG_124M, ExampleDeepNeuralNetwork, FeedForward, GPTModel, LayerNorm, TransformerBlock, calculate_size, generate_text_simple, get_config
 
 def print_gradients(model, x):
     # Forward pass
@@ -143,5 +143,35 @@ def main():
         print(f"\n\n{model_name}:")
         calculate_size(model)
 
+def text_generation():
+    tokenizer = tiktoken.get_encoding("gpt2")
+
+    start_context = "Hello, I am"
+
+    encoded = tokenizer.encode(start_context)
+    print("encoded:", encoded)
+
+    encoded_tensor = torch.tensor(encoded).unsqueeze(0)
+    print("encoded_tensor.shape:", encoded_tensor.shape)
+
+    torch.manual_seed(123)
+    model = GPTModel(GPT_CONFIG_124M)
+
+    model.eval() # disable dropout
+
+    out = generate_text_simple(
+        model=model,
+        idx=encoded_tensor, 
+        max_new_tokens=6, 
+        context_size=GPT_CONFIG_124M["context_length"]
+    )
+
+    print("Output:", out)
+    print("Output length:", len(out[0]))
+
+    decoded_text = tokenizer.decode(out.squeeze(0).tolist())
+    print(decoded_text)
+
 if __name__ == "__main__":
-    main()
+    # main()
+    text_generation()
