@@ -1,0 +1,131 @@
+import math
+
+import pytest
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+
+from gpt import GPTModel
+from training import calc_loss_batch, calc_loss_loader
+
+
+@pytest.fixture
+def model():
+    config = {
+        "vocab_size": 32,
+        "context_length": 8,
+        "emb_dim": 16,
+        "n_heads": 4,
+        "n_layers": 2,
+        "drop_rate": 0.0,
+        "qkv_bias": False,
+    }
+
+    torch.manual_seed(123)
+    model = GPTModel(config)
+    model.eval()
+
+    return model
+
+
+@pytest.fixture
+def data_loader():
+    inputs = torch.tensor([
+        [1, 2, 3, 4],
+        [5, 6, 7, 8],
+        [9, 10, 11, 12],
+        [13, 14, 15, 16],
+    ])
+
+    targets = inputs + 1
+
+    return DataLoader(
+        TensorDataset(inputs, targets),
+        batch_size=2,
+        shuffle=False
+    )
+
+
+def test_calc_loss_batch(model, data_loader):
+    inputs, targets = next(iter(data_loader))
+
+    loss = calc_loss_batch(inputs, targets, model, "cpu")
+
+    assert loss.ndim == 0
+    assert torch.isfinite(loss)
+    assert loss.item() >= 0
+
+
+def test_calc_loss_batch_matches_cross_entropy(model, data_loader):
+    inputs, targets = next(iter(data_loader))
+
+    with torch.no_grad():
+        logits = model(inputs)
+
+        expected_loss = torch.nn.functional.cross_entropy(
+            logits.flatten(0, 1),
+            targets.flatten()
+        )
+
+        actual_loss = calc_loss_batch(
+            inputs, targets, model, "cpu"
+        )
+
+    torch.testing.assert_close(actual_loss, expected_loss)
+
+
+def test_calc_loss_batch_supports_backpropagation(model, data_loader):
+    inputs, targets = next(iter(data_loader))
+
+    loss = calc_loss_batch(inputs, targets, model, "cpu")
+    loss.backward()
+
+    assert model.tok_emb.weight.grad is not None
+    assert torch.isfinite(model.tok_emb.weight.grad).all()
+
+
+def test_calc_loss_loader(model, data_loader):
+    with torch.no_grad():
+        expected_losses = [
+            calc_loss_batch(inputs, targets, model, "cpu").item()
+            for inputs, targets in data_loader
+        ]
+
+        actual_loss = calc_loss_loader(
+            data_loader, model, "cpu"
+        )
+
+    expected_loss = sum(expected_losses) / len(expected_losses)
+
+    assert actual_loss == pytest.approx(expected_loss)
+
+
+def test_calc_loss_loader_limited_batches(model, data_loader):
+    inputs, targets = next(iter(data_loader))
+
+    with torch.no_grad():
+        expected_loss = calc_loss_batch(
+            inputs, targets, model, "cpu"
+        ).item()
+
+        actual_loss = calc_loss_loader(
+            data_loader, model, "cpu", num_batches=1
+        )
+
+    assert actual_loss == pytest.approx(expected_loss)
+
+
+def test_calc_loss_loader_excess_batches(model, data_loader):
+    with torch.no_grad():
+        expected_loss = calc_loss_loader(
+            data_loader, model, "cpu"
+        )
+
+        actual_loss = calc_loss_loader(
+            data_loader, model, "cpu", num_batches=100
+        )
+
+    assert actual_loss == pytest.approx(expected_loss)
+
+
+def test_calc_loss_loader_empty(model):
+    assert math.isnan(calc_loss_loader([], model, "cpu"))
