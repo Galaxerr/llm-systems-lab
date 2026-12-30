@@ -70,11 +70,12 @@ def main(test_mode=False):
     print(50*"-")
 
     tokenizer = tiktoken.get_encoding("gpt2")
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cuda" if not test_mode and torch.cuda.is_available() else "cpu")
     print("Device:", device)
     print(50*"-")
 
-    customized_collate_fn = partial(custom_collate_fn, device=device, allowed_max_length=1024)
+    context_length = 120 if test_mode else 1024
+    customized_collate_fn = partial(custom_collate_fn, device=device, allowed_max_length=context_length)
 
     num_workers = 0
     batch_size = 8
@@ -109,7 +110,7 @@ def main(test_mode=False):
     if test_mode:
         BASE_CONFIG = {
             "vocab_size": 50257,
-            "context_length": 120,
+            "context_length": context_length,
             "drop_rate": 0.0,
             "qkv_bias": False,
             "emb_dim": 12,
@@ -118,14 +119,13 @@ def main(test_mode=False):
         }
         model = GPTModel(BASE_CONFIG)
         model.eval()
-        device = "cpu"
         CHOOSE_MODEL = "Small test model"
 
     # Code as it is used in the main chapter
     else:
         BASE_CONFIG = {
             "vocab_size": 50257,     # Vocabulary size
-            "context_length": 1024,  # Context length
+            "context_length": context_length,  # Context length
             "drop_rate": 0.0,        # Dropout rate
             "qkv_bias": True         # Query-key-value bias
         }
@@ -155,6 +155,21 @@ def main(test_mode=False):
     #######################################
     # Finetuning the model
     #######################################
+    def respond(entry):
+        input_text = format_input(entry)
+
+        token_ids = generate(
+            model=model,
+            idx=text_to_token_ids(input_text, tokenizer).to(device),
+            max_new_tokens=32 if test_mode else 256,
+            context_size=BASE_CONFIG["context_length"],
+            eos_id=50256
+        )
+        generated_text = token_ids_to_text(token_ids, tokenizer)
+        return generated_text[len(input_text):].strip().removeprefix("### Response:").strip()
+
+    print("Parameters:", sum(p.numel() for p in model.parameters()))
+    print("Before training:", respond(test_data[0]))
     print("Initial losses")
     with torch.no_grad():
         train_loss = calc_loss_loader(train_loader, model, device, num_batches=5)
@@ -179,6 +194,11 @@ def main(test_mode=False):
     execution_time_minutes = (end_time - start_time) / 60
     print(f"Training completed in {execution_time_minutes:.2f} minutes.")
 
+    model.eval()
+    with torch.no_grad():
+        print("Final training loss:", calc_loss_loader(train_loader, model, device, num_batches=5))
+        print("Final validation loss:", calc_loss_loader(val_loader, model, device, num_batches=5))
+
     epochs_tensor = torch.linspace(0, num_epochs, len(train_losses))
     plot_losses(epochs_tensor, tokens_seen, train_losses, val_losses)
     print(50*"-")
@@ -190,20 +210,8 @@ def main(test_mode=False):
     model.eval()
     for i, entry in tqdm(enumerate(test_data), total=len(test_data)):
 
-        input_text = format_input(entry)
-
-        token_ids = generate(
-            model=model,
-            idx=text_to_token_ids(input_text, tokenizer).to(device),
-            max_new_tokens=256,
-            context_size=BASE_CONFIG["context_length"],
-            eos_id=50256
-        )
-        generated_text = token_ids_to_text(token_ids, tokenizer)
-        response_text = generated_text[len(input_text):].replace("### Response:", "").strip()
-
-        test_data[i]["model_response"] = response_text
-
+        test_data[i]["model_response"] = respond(entry)
+    print("After training:", test_data[0]["model_response"])
     test_data_path = "instruction-data-with-response-standalone.json"
     with open(test_data_path, "w") as file:
         json.dump(test_data, file, indent=4)  # "indent" for pretty-printing

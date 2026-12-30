@@ -25,7 +25,9 @@ def main():
     )
     args = parser.parse_args()
 
-    cfg = GPT_CONFIG_124M
+    cfg = GPT_CONFIG_124M if args.full_size else dict(
+        GPT_CONFIG_124M, emb_dim=64, n_layers=2, n_heads=4, context_length=256
+    )
     tokenizer = tiktoken.get_encoding("gpt2")
     token_ids = tokenizer.encode(args.prompt)
     if not token_ids:

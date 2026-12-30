@@ -10,6 +10,8 @@ import json
 from tqdm import tqdm
 import requests
 
+from instruction import format_input
+
 
 def query_model(prompt, model="llama3", url="http://localhost:11434/api/chat"):
     # Create the data payload as a dictionary
@@ -39,26 +41,15 @@ def query_model(prompt, model="llama3", url="http://localhost:11434/api/chat"):
     return response_data
 
 
-def format_input(entry):
-    instruction_text = (
-        f"Below is an instruction that describes a task. "
-        f"Write a response that appropriately completes the request."
-        f"\n\n### Instruction:\n{entry['instruction']}"
-    )
-
-    input_text = f"\n\n### Input:\n{entry['input']}" if entry["input"] else ""
-
-    return instruction_text + input_text
-
-
-def main(file_path):
+def main(file_path, model="llama3"):
 
     with open(file_path, "r") as file:
         test_data = json.load(file)
 
-    model = "llama3"
     scores = generate_model_scores(test_data, "model_response", model)
     print(f"Number of scores: {len(scores)} of {len(test_data)}")
+    if not scores:
+        raise ValueError("No valid Ollama scores")
     print(f"Average score: {sum(scores)/len(scores):.2f}\n")
 
 
@@ -77,7 +68,10 @@ def generate_model_scores(json_data, json_key, model="llama3"):
             )
             score = query_model(prompt, model)
             try:
-                scores.append(int(score))
+                value = int(score)
+                if not 0 <= value <= 100:
+                    raise ValueError
+                scores.append(value)
             except ValueError:
                 print(f"Could not convert score: {score}")
                 continue
@@ -100,6 +94,7 @@ if __name__ == "__main__":
             " `'output'` and `'model_response'` keys"
         )
     )
+    parser.add_argument("--model", default="llama3", help="Installed Ollama judge model")
     args = parser.parse_args()
 
-    main(file_path=args.file_path)
+    main(file_path=args.file_path, model=args.model)

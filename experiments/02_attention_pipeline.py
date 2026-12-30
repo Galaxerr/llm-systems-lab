@@ -3,7 +3,7 @@
 """Chapter 2 + 3: run a forward pass from text through multi-head attention.
 
 This is not training and does not generate text. No parameters are optimized.
-Run: python experiments/02_attention_pipeline.py --data data/the-verdict.txt
+Run: python experiments/02_attention_pipeline.py --data data/the_verdict.txt
 """
 
 import argparse
@@ -20,7 +20,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--data",
         type=Path,
-        default=Path("data/the-verdict.txt"),
+        default=Path(__file__).resolve().parents[1] / "data/the_verdict.txt",
         help="Path to local text file, relative to the current directory",
     )
     parser.add_argument("--batch-size", type=int, default=8)
@@ -37,7 +37,7 @@ def main() -> None:
     if not args.data.is_file():
         raise SystemExit(
             f"Cannot find dataset at {args.data}. "
-            "Place your local 'the-verdict.txt' in data/ or pass --data."
+            "Place your local 'the_verdict.txt' in data/ or pass --data."
         )
     if args.sequence_length > args.context_length:
         raise SystemExit("--sequence-length cannot exceed --context-length")

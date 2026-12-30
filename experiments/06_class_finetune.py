@@ -16,6 +16,7 @@ from torch.utils.data import DataLoader
 
 from classification import (
     SpamDataset,
+    calc_accuracy_loader,
     classify_review,
     create_balanced_dataset,
     download_and_unzip_spam_data,
@@ -139,7 +140,6 @@ if __name__ == "__main__":
     # Code as it is used in the main chapter
     else:
         CHOOSE_MODEL = "gpt2-small (124M)"
-        INPUT_PROMPT = "Every effort moves"
 
         BASE_CONFIG = {
             "vocab_size": 50257,     # Vocabulary size
@@ -193,6 +193,9 @@ if __name__ == "__main__":
     # Finetune modified model
     ########################################
 
+    print("Sequence length:", train_dataset.max_length)
+    print("Trainable parameters:", sum(p.numel() for p in model.parameters() if p.requires_grad))
+    print("Baseline test accuracy:", calc_accuracy_loader(test_loader, model, device))
     start_time = time.time()
     torch.manual_seed(123)
 
@@ -205,6 +208,8 @@ if __name__ == "__main__":
     )
 
     end_time = time.time()
+    print("Final validation accuracy:", calc_accuracy_loader(val_loader, model, device))
+    print("Final test accuracy:", calc_accuracy_loader(test_loader, model, device))
     execution_time_minutes = (end_time - start_time) / 60
     print(f"Training completed in {execution_time_minutes:.2f} minutes.")
 

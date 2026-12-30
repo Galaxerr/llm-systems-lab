@@ -48,3 +48,26 @@ def test_instruction_dataset_and_collate_fn():
     )
     assert trunc_in.shape == (2, 10)
     assert trunc_tgt.shape == (2, 10)
+
+
+def test_only_padding_after_first_eos_is_ignored():
+    inputs, targets = custom_collate_fn([[1, 2], [3, 4, 5, 6]], pad_token_id=9)
+    assert inputs.tolist() == [[1, 2, 9, 9], [3, 4, 5, 6]]
+    assert targets.tolist() == [[2, 9, -100, -100], [4, 5, 6, 9]]
+
+
+def test_ollama_rejects_invalid_scores(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+    import runpy
+    import pytest
+
+    script = Path(__file__).resolve().parents[1] / "experiments/07_ollama_evaluate.py"
+    main = runpy.run_path(str(script))["main"]
+    entries = [{"instruction": "say hi", "input": "", "output": "hi", "model_response": "hello"}] * 3
+    path = tmp_path / "responses.json"
+    path.write_text(json.dumps(entries))
+    replies = iter(["bad", "-1", "101"])
+    monkeypatch.setitem(main.__globals__, "query_model", lambda *args: next(replies))
+    with pytest.raises(ValueError, match="No valid"):
+        main(path)
