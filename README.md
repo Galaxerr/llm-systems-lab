@@ -1,4 +1,4 @@
-# LLM from scratch Project
+# LLM Systems Lab
 
 **Building a small GPT-style language model from first principles, with an emphasis on correctness, explainability, and reproducible experiments.**
 
@@ -165,6 +165,27 @@ Text file
 The model's final tensor contains vocabulary logits for each input position. Chapter 5 adds cross-entropy loss evaluation, the `train_model_simple` pretraining loop, temperature and top-k sampling via `generate`, PyTorch checkpoint save/load, and OpenAI GPT-2 weight loading via `gpt_download.py` and `load_weights_into_gpt`.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and tensor shapes.
+
+## Measured CPU results
+
+Ryzen 5 5500U, 14 GiB RAM, two PyTorch CPU threads, seed 123. Smoke runs used Python 3.14.5, PyTorch 2.16.0+cpu, tiktoken 0.13.0 and pandas 3.1.2. Timings cover standalone processes with cached datasets and tokenizer. Memory is process peak RSS from GNU time. These small models started from random weights.
+
+| Run | Before | After | Elapsed | Peak RSS |
+| --- | --- | --- | --- | --- |
+| Ch5 story, train / validation cross-entropy | 10.9664 / 11.0048 | 10.9440 / 10.9877 | 16.00 s | 757 MiB |
+| Ch6 SMS, test accuracy | 50.33% | 51.33% | 11.57 s | 467 MiB |
+| Ch7 instructions, train / validation cross-entropy | 10.9125 / 10.9562 | 10.9012 / 10.9551 | 7.28 s | 821 MiB |
+
+All three used one block, width 12, two heads and AdamW with weight decay 0.1. Each test checks a workflow. None establishes useful language quality.
+
+- **Ch5** used 1,211,112 parameters, context 256, dropout 0.1, batch 2 and learning rate 0.0004. One epoch processed 4,608 training tokens with 512 validation targets. For “Every effort moves you”, greedy output began `RV398selection Affairs` before training and `RVyzFelCRIP` afterward.
+- **Ch6** trained 1,898 parameters with context 120, batch 8 and learning rate 0.00005 for five epochs. The balanced split contained 1,045 training, 149 validation and 300 test examples. Final validation accuracy was 53.02%. Both the prize offer and the dinner invitation were classified as spam.
+- **Ch7** used 1,209,480 parameters, context 120, batch 8 and learning rate 0.00005. Each split used ten records. Dropping the partial training batch left one update per epoch, two updates total. Training loss samples shuffled batches. The first 32-token response began `.' Trogussia eastern injuries` and remained identical after training.
+- **Local judge** Granite 4 3B (`granite4:3b`, model ID `845dbda0ea48`, temperature 0) returned ten valid scores averaging **77.50/100** in 32.24 s. The incoherent sample makes that score unreliable as a quality measure.
+
+**Pretrained GPT-2 small, separate inference check.** Python 3.12.3 and TensorFlow 2.22.1 loaded the 124M checkpoint into 163,037,184 parameters with an untied output head. Sampling 25 tokens with top-k 50 and temperature 1.5 produced “Every effort moves you toward finding an ideal new way to practice something!” The process took 21.08 s and peaked at 2,108 MiB RSS, excluding the 14-minute weight download. No optimizer steps were performed.
+
+The Python 3.12.3 quickstart reproduced all three smoke runs’ final metrics in a clean Git export.
 
 ## Planned engineering direction
 
