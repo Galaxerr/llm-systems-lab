@@ -1,11 +1,21 @@
 import math
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import pytest
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
 from gpt import GPTModel
-from training import calc_loss_batch, calc_loss_loader
+from training import (
+    calc_loss_batch,
+    calc_loss_loader,
+    evaluate_model,
+    generate_and_print_sample,
+    plot_losses,
+    train_model_simple,
+)
 
 
 @pytest.fixture
@@ -129,3 +139,59 @@ def test_calc_loss_loader_excess_batches(model, data_loader):
 
 def test_calc_loss_loader_empty(model):
     assert math.isnan(calc_loss_loader([], model, "cpu"))
+
+
+class DummyTokenizer:
+    def encode(self, text, *, allowed_special=None):
+        return [ord(ch) % 32 for ch in text]
+
+    def decode(self, token_ids):
+        return "".join(chr(65 + (tid % 26)) for tid in token_ids)
+
+
+def test_evaluate_model(model, data_loader):
+    train_loss, val_loss = evaluate_model(model, data_loader, data_loader, "cpu", eval_iter=1)
+    assert math.isfinite(train_loss)
+    assert train_loss == pytest.approx(val_loss)
+    assert model.training is True
+
+
+def test_generate_and_print_sample(model, capsys):
+    generate_and_print_sample(model, DummyTokenizer(), "cpu", "abc")
+    captured = capsys.readouterr().out.strip()
+    assert len(captured) == 53
+    assert "\n" not in captured
+    assert model.training is True
+
+
+def test_train_model_simple(model, data_loader):
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-2, weight_decay=0.0)
+    initial_weight = model.tok_emb.weight.detach().clone()
+
+    train_losses, val_losses, tokens_seen = train_model_simple(
+        model=model,
+        train_loader=data_loader,
+        val_loader=data_loader,
+        optimizer=optimizer,
+        device="cpu",
+        num_epochs=3,
+        eval_freq=1,
+        eval_iter=2,
+        start_context="ab",
+        tokenizer=DummyTokenizer(),
+    )
+
+    assert len(train_losses) == len(val_losses) == len(tokens_seen) == 6
+    assert tokens_seen == [8, 16, 24, 32, 40, 48]
+    assert not torch.equal(model.tok_emb.weight, initial_weight)
+    assert train_losses[-1] < train_losses[0]
+
+
+def test_plot_losses(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(plt, "show", lambda: None)
+    plot_losses([0.0, 0.5, 1.0], [8, 16, 24], [3.0, 2.5, 2.0], [3.1, 2.7, 2.2])
+    plot_file = tmp_path / "loss-plot.pdf"
+    assert plot_file.is_file()
+    assert plot_file.stat().st_size > 0
+    plt.close("all")
