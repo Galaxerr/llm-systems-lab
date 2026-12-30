@@ -2,7 +2,6 @@ import pytest
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-pytest.importorskip("pandas")
 
 from classification import (
     calc_accuracy_loader,

@@ -7,7 +7,6 @@
 # A minimal instruction finetuning file based on the code in chapter 7
 
 import json
-import psutil
 from tqdm import tqdm
 import requests
 
@@ -40,15 +39,6 @@ def query_model(prompt, model="llama3", url="http://localhost:11434/api/chat"):
     return response_data
 
 
-def check_if_running(process_name):
-    running = False
-    for proc in psutil.process_iter(["name"]):
-        if process_name in proc.info["name"]:
-            running = True
-            break
-    return running
-
-
 def format_input(entry):
     instruction_text = (
         f"Below is an instruction that describes a task. "
@@ -62,11 +52,6 @@ def format_input(entry):
 
 
 def main(file_path):
-    ollama_running = check_if_running("ollama")
-
-    if not ollama_running:
-        raise RuntimeError("Ollama not running. Launch ollama before proceeding.")
-    print("Ollama running:", check_if_running("ollama"))
 
     with open(file_path, "r") as file:
         test_data = json.load(file)

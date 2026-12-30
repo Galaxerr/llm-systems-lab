@@ -39,7 +39,6 @@ def main(test_mode=False):
         "tiktoken",    # Tokenizer
         "torch",       # Deep learning library
         "tqdm",        # Progress bar
-        "tensorflow",  # For OpenAI's pretrained weights
     ]
     for p in pkgs:
         print(f"{p} version: {version(p)}")

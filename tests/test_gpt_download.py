@@ -1,10 +1,9 @@
+import sys
 from urllib.parse import urlsplit
 
 import pytest
 import requests
 
-pytest.importorskip("tensorflow")
-pytest.importorskip("tqdm")
 
 from gpt_download import download_and_load_gpt2
 
@@ -19,6 +18,7 @@ from gpt_download import download_and_load_gpt2
     ],
 )
 def test_gpt2_download_source_order(source, expected_hosts, monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "tensorflow", object())
     attempted_hosts = []
 
     def unavailable(url, **kwargs):
