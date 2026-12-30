@@ -26,7 +26,7 @@ This is an educational and ML-systems engineering project, **not** an attempt to
 | GPT model and vocabulary logits | Implemented (untrained) | `src/gpt.py` |
 | Greedy autoregressive generation | Implemented (untrained) | `src/gpt.py` |
 | Automated unit and invariant tests | Included; run locally | `tests/` |
-| Pretraining and trained text generation | Planned (Chapter 5) | — |
+| Pretraining, sampling, and OpenAI weight loading | Implemented | `src/training.py`, `src/gpt.py`, `src/gpt_download.py`, `experiments/05_pretraining.py` |
 | GPT-2 family parameter-size accounting | Demonstrated without weight allocation | `experiments/04_model_sizes.py` |
 | Attention performance benchmarks and original investigations | Planned | — |
 | CI pipeline | Planned | — |
@@ -45,11 +45,14 @@ llm-systems-lab/
 │   ├── 01_attention_basics.py   # Chapter 3.3: attention math
 │   ├── 02_attention_pipeline.py # Chapter 2 + Chapter 3 end-to-end demo
 │   ├── 03_gpt_generation.py     # Chapter 4: untrained greedy generation
-│   └── 04_model_sizes.py        # Chapter 4: GPT-2 parameter accounting
+│   ├── 04_model_sizes.py        # Chapter 4: GPT-2 parameter accounting
+│   └── 05_pretraining.py        # Chapter 5: pretraining, sampling, and weight loading
 ├── src/
 │   ├── dataset.py              # GPTDatasetV1, create_dataloader_v1
 │   ├── attention.py            # Self, causal, and multi-head attention
-│   └── gpt.py                  # Chapter 4 GPT model and generation
+│   ├── gpt.py                  # GPT model, decoding, and weight assignment
+│   ├── gpt_download.py         # OpenAI GPT-2 checkpoint download and TF parsing
+│   └── training.py             # Loss evaluation, training loop, and plotting
 ├── tests/                      # Unit and behavioral checks
 ├── .gitignore
 ├── LICENSE                     # Apache License 2.0
@@ -101,6 +104,12 @@ Count GPT-2-family parameters without allocating their weights:
 python experiments/04_model_sizes.py
 ```
 
+Run the Chapter 5 pretraining, sampling, and weight-loading walkthrough (requires `tensorflow` and `tqdm` for section 5.5):
+
+```bash
+cd experiments && python 05_pretraining.py
+```
+
 The default pipeline experiment uses 8 sequences of 4 tokens with 256-dimensional embeddings and 8 attention heads. It should report:
 
 ```text
@@ -134,10 +143,7 @@ Text file
   → optional greedy autoregressive decoding
 ```
 
-The model's final tensor contains vocabulary logits for each input position, but it is
-produced by an untrained model. Greedy decoding can append tokens, though
-the resulting text is not expected to be meaningful. Chapter 5 introduces training
-and pretrained-weight workflows.
+The model's final tensor contains vocabulary logits for each input position. Chapter 5 adds cross-entropy loss evaluation, the `train_model_simple` pretraining loop, temperature and top-k sampling via `generate`, PyTorch checkpoint save/load, and OpenAI GPT-2 weight loading via `gpt_download.py` and `load_weights_into_gpt`.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and tensor shapes.
 
@@ -157,6 +163,7 @@ The code in this repository is adapted and reorganized from these specific offic
 
 - **Chapter 2**, [Working with Text Data notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/ch02.ipynb) and [DataLoader summary notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/dataloader.ipynb): GPT-2 BPE use, sliding-window next-token datasets, embeddings.
 - **Chapter 3**, [Coding Attention Mechanisms notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/ch03.ipynb) and [Multi-head attention summary notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/multihead-attention.ipynb): simplified attention, self-attention, causal masking, multi-head attention.
+- **Chapter 5**, [Pretraining on Unlabeled Data notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/01_main-chapter-code/ch05.ipynb) and [gpt_download.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/01_main-chapter-code/gpt_download.py): cross-entropy loss evaluation, pretraining loop, temperature/top-k decoding, and OpenAI GPT-2 weight loading.
 
 Additional software and source context:
 

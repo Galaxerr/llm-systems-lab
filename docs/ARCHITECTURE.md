@@ -1,6 +1,6 @@
-# Architecture through Chapter 4
+# Architecture through Chapter 5
 
-This document describes implemented components only; training and pretrained weights are planned, not yet present.
+This document describes implemented components through Chapter 5 (attention, GPT model, pretraining, sampling, and OpenAI GPT-2 weight loading).
 
 ## Data flow
 
@@ -45,7 +45,9 @@ text ──GPT-2 BPE────► integer token IDs ──sliding window──
 
 - `src/dataset.py`: reusable dataset class and GPT-2 tokenizer integration. No file loading or runnable demonstration at import time.
 - `src/attention.py`: reusable PyTorch attention modules. They take tensors and return tensors; they do not read files, print metrics, or depend on the example text.
-- `src/gpt.py`: reusable Chapter 4 decoder-only GPT components: normalization, GELU, feed-forward layers, transformer blocks, the GPT model, and simple greedy generation. It does not tokenize text or instantiate a model at import time.
+- `src/gpt.py`: reusable Chapter 4 decoder-only GPT components (normalization, GELU, feed-forward layers, transformer blocks, `GPTModel`, `generate_text_simple`) plus Chapter 5 `generate` (temperature/top-k/EOS decoding), `assign`, and `load_weights_into_gpt`. It does not tokenize text or instantiate a model at import time.
+- `src/training.py`: Chapter 5 loss evaluation (`calc_loss_batch`, `calc_loss_loader`, `evaluate_model`), training loop (`train_model_simple`), sample printing (`generate_and_print_sample`), and loss curve plotting (`plot_losses`).
+- `src/gpt_download.py`: OpenAI GPT-2 checkpoint downloader and TensorFlow checkpoint parser (`download_and_load_gpt2`, `download_file`, `load_gpt2_params_from_tf_ckpt`).
 - `GPTModel` owns the token and positional `nn.Embedding` layers; the earlier pipeline experiment constructs equivalent layers directly to demonstrate the Chapter 2 stage.
 - `experiments/`: executable teaching demos and controlled model-size checks. Experiments import production modules, not the other way around.
 - `tests/`: fast, synthetic checks for shapes, gradients, causal invariance, shifted targets, context validation, and generation.
@@ -107,7 +109,6 @@ is not expected to be meaningful.
 
 ## Deliberate omissions
 
-- A loss function, optimizer, and training loop have **not** been implemented.
-- No model checkpoints, pretrained weights, training metrics, real benchmarks, or CI workflow are included.
+- No real benchmarks or CI workflow are included.
 - `experiments/04_model_sizes.py` counts GPT-2-family parameters on the meta device; it does not allocate or train those models. Counts are for the current untied output head and exclude activations, optimizer state, and runtime overhead.
 - There is no claim of a novel attention architecture. Components are chapter-aligned implementations adapted from the credited reference.
