@@ -1,6 +1,6 @@
-# Architecture through Chapter 5
+# Architecture through Chapter 6
 
-This document describes implemented components through Chapter 5 (attention, GPT model, pretraining, sampling, and OpenAI GPT-2 weight loading).
+This document describes implemented components through Chapter 6 (attention, GPT model, pretraining, sampling, OpenAI GPT-2 weight loading, and classification finetuning).
 
 ## Data flow
 
@@ -48,6 +48,7 @@ text ──GPT-2 BPE────► integer token IDs ──sliding window──
 - `src/gpt.py`: reusable Chapter 4 decoder-only GPT components (normalization, GELU, feed-forward layers, transformer blocks, `GPTModel`, `generate_text_simple`) plus Chapter 5 `generate` (temperature/top-k/EOS decoding), `assign`, and `load_weights_into_gpt`. It does not tokenize text or instantiate a model at import time.
 - `src/training.py`: Chapter 5 loss evaluation (`calc_loss_batch`, `calc_loss_loader`, `evaluate_model`), training loop (`train_model_simple`), sample printing (`generate_and_print_sample`), and loss curve plotting (`plot_losses`).
 - `src/gpt_download.py`: OpenAI GPT-2 checkpoint downloader and TensorFlow checkpoint parser (`download_and_load_gpt2`, `download_file`, `load_gpt2_params_from_tf_ckpt`).
+- `src/classification.py`: Chapter 6 classification dataset (`SpamDataset`), SMS Spam data preparation (`download_and_unzip_spam_data`, `create_balanced_dataset`, `random_split`), classification loss/accuracy (`calc_loss_batch`, `calc_loss_loader`, `calc_accuracy_loader`, `evaluate_model`), finetuning loop (`train_classifier_simple`), plotting (`plot_values`), and inference (`classify_review`).
 - `GPTModel` owns the token and positional `nn.Embedding` layers; the earlier pipeline experiment constructs equivalent layers directly to demonstrate the Chapter 2 stage.
 - `experiments/`: executable teaching demos and controlled model-size checks. Experiments import production modules, not the other way around.
 - `tests/`: fast, synthetic checks for shapes, gradients, causal invariance, shifted targets, context validation, and generation.

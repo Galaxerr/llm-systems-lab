@@ -16,6 +16,8 @@ This project reorganizes and adapts the educational implementations from:
 - `ch03/01_main-chapter-code/multihead-attention.ipynb`
 - `ch05/01_main-chapter-code/ch05.ipynb`
 - `ch05/01_main-chapter-code/gpt_download.py`
+- `ch06/01_main-chapter-code/ch06.ipynb`
+- `ch06/01_main-chapter-code/gpt_class_finetune.py`
 
 Changes include restructuring the code into importable modules, supporting batched attention in introductory examples, explicit input validation, a separate embeddings module, runnable experiment scripts, and new local tests/documentation. The architecture and original tutorial approach are credited to the book and its authorship; these changes are not a claim of algorithmic invention.
 

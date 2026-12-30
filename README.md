@@ -27,6 +27,7 @@ This is an educational and ML-systems engineering project, **not** an attempt to
 | Greedy autoregressive generation | Implemented (untrained) | `src/gpt.py` |
 | Automated unit and invariant tests | Included; run locally | `tests/` |
 | Pretraining, sampling, and OpenAI weight loading | Implemented | `src/training.py`, `src/gpt.py`, `src/gpt_download.py`, `experiments/05_pretraining.py` |
+| Classification finetuning (spam detection) | Implemented | `src/classification.py`, `experiments/06_class_finetune.py` |
 | GPT-2 family parameter-size accounting | Demonstrated without weight allocation | `experiments/04_model_sizes.py` |
 | Attention performance benchmarks and original investigations | Planned | — |
 | CI pipeline | Planned | — |
@@ -46,10 +47,12 @@ llm-systems-lab/
 │   ├── 02_attention_pipeline.py # Chapter 2 + Chapter 3 end-to-end demo
 │   ├── 03_gpt_generation.py     # Chapter 4: untrained greedy generation
 │   ├── 04_model_sizes.py        # Chapter 4: GPT-2 parameter accounting
-│   └── 05_pretraining.py        # Chapter 5: pretraining, sampling, and weight loading
+│   ├── 05_pretraining.py        # Chapter 5: pretraining, sampling, and weight loading
+│   └── 06_class_finetune.py     # Chapter 6: spam classification finetuning
 ├── src/
 │   ├── dataset.py              # GPTDatasetV1, create_dataloader_v1
 │   ├── attention.py            # Self, causal, and multi-head attention
+│   ├── classification.py       # SpamDataset, classification training, and inference
 │   ├── gpt.py                  # GPT model, decoding, and weight assignment
 │   ├── gpt_download.py         # OpenAI GPT-2 checkpoint download and TF parsing
 │   └── training.py             # Loss evaluation, training loop, and plotting
@@ -110,6 +113,12 @@ Run the Chapter 5 pretraining, sampling, and weight-loading walkthrough (require
 cd experiments && python 05_pretraining.py
 ```
 
+Run the Chapter 6 classification finetuning walkthrough (requires `pandas` and `tensorflow`/`tqdm` for full mode, or `--test_mode` for a tiny synthetic check):
+
+```bash
+cd experiments && python 06_class_finetune.py --test_mode
+```
+
 The default pipeline experiment uses 8 sequences of 4 tokens with 256-dimensional embeddings and 8 attention heads. It should report:
 
 ```text
@@ -164,6 +173,7 @@ The code in this repository is adapted and reorganized from these specific offic
 - **Chapter 2**, [Working with Text Data notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/ch02.ipynb) and [DataLoader summary notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/dataloader.ipynb): GPT-2 BPE use, sliding-window next-token datasets, embeddings.
 - **Chapter 3**, [Coding Attention Mechanisms notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/ch03.ipynb) and [Multi-head attention summary notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/multihead-attention.ipynb): simplified attention, self-attention, causal masking, multi-head attention.
 - **Chapter 5**, [Pretraining on Unlabeled Data notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/01_main-chapter-code/ch05.ipynb) and [gpt_download.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/01_main-chapter-code/gpt_download.py): cross-entropy loss evaluation, pretraining loop, temperature/top-k decoding, and OpenAI GPT-2 weight loading.
+- **Chapter 6**, [Finetuning for Text Classification notebook](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch06/01_main-chapter-code/ch06.ipynb) and [gpt_class_finetune.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch06/01_main-chapter-code/gpt_class_finetune.py): `SpamDataset`, classification head finetuning, accuracy/loss evaluation, and `classify_review`.
 
 Additional software and source context:
 
