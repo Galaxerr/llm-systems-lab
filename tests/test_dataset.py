@@ -44,3 +44,12 @@ def test_invalid_window_parameters(max_length: int, stride: int) -> None:
 def test_reject_short_corpus() -> None:
     with pytest.raises(ValueError, match="Not enough tokens"):
         GPTDatasetV1("abcd", DummyTokenizer(), max_length=4, stride=1)
+
+
+def test_chapter5_validation_split_fits_training_context():
+    import runpy
+    from pathlib import Path
+
+    chapter = runpy.run_path(str(Path(__file__).resolve().parents[1] / "experiments/05_pretraining.py"))
+    # GPT-2 BPE count for the final 10% of the bundled story, measured offline.
+    assert 0 < chapter["TRAIN_CONTEXT"] < 534

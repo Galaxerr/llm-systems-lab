@@ -195,3 +195,27 @@ def test_plot_losses(tmp_path, monkeypatch):
     assert plot_file.is_file()
     assert plot_file.stat().st_size > 0
     plt.close("all")
+
+def test_checkpoint_resumes_same_update(tmp_path, monkeypatch):
+    from pathlib import Path
+    import runpy
+
+    module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "experiments/05_pretraining.py"))
+    monkeypatch.chdir(tmp_path)
+    config = dict(vocab_size=16, context_length=4, emb_dim=8, n_heads=2,
+                  n_layers=1, drop_rate=0.0, qkv_bias=False)
+    model = GPTModel(config)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=0.01)
+
+    def update(net, opt):
+        opt.zero_grad()
+        loss = calc_loss_batch(torch.tensor([[1, 2]]), torch.tensor([[2, 3]]), net, "cpu")
+        assert torch.isfinite(loss)
+        loss.backward()
+        opt.step()
+
+    update(model, optimizer)
+    restored, resumed = module["save_and_restore"](model, optimizer, config)
+    update(model, optimizer)
+    update(restored, resumed)
+    torch.testing.assert_close(restored.state_dict(), model.state_dict())

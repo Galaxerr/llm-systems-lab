@@ -1,9 +1,8 @@
 # Modified for LLM Systems Lab. See THIRD_PARTY_NOTICES.md for sources and changes.
 # Copyright 2023-2026 Sebastian Raschka (Apache-2.0, see LICENSE).
-from importlib.metadata import version
-import os
+import argparse
+from pathlib import Path
 import matplotlib.pyplot as plt
-import requests
 import tiktoken
 import torch
 
@@ -21,422 +20,367 @@ from gpt import (
 )
 from gpt_download import download_and_load_gpt2
 from training import (
-    calc_loss_batch,
     calc_loss_loader,
     plot_losses,
     train_model_simple
 )
 
-# Alternatively:
-# from llms_from_scratch.ch04 import generate_text_simple
+def save_and_restore(model, optimizer, config):
+    torch.save(model.state_dict(), "model.pth")
+    torch.save({"model_state_dict": model.state_dict(),
+                "optimizer_state_dict": optimizer.state_dict()}, "model_and_optimizer.pth")
+    restored = GPTModel(config)
+    restored.load_state_dict(torch.load("model.pth", map_location="cpu", weights_only=True))
+    restored.eval()
+    checkpoint = torch.load("model_and_optimizer.pth", map_location="cpu", weights_only=True)
+    restored.load_state_dict(checkpoint["model_state_dict"])
+    resumed = torch.optim.AdamW(restored.parameters())
+    resumed.load_state_dict(checkpoint["optimizer_state_dict"])
+    return restored, resumed
 
 
-torch.manual_seed(123)
-model = GPTModel(GPT_CONFIG_124M)
-model.eval();  # Disable dropout during inference
-
-start_context = "Every effort moves you"
-tokenizer = tiktoken.get_encoding("gpt2")
-
-token_ids = generate_text_simple(
-    model=model,
-    idx=text_to_token_ids(start_context, tokenizer),
-    max_new_tokens=10,
-    context_size=GPT_CONFIG_124M["context_length"]
-)
-
-print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
-
-inputs = torch.tensor([[16833, 3626, 6100],   # ["every effort moves",
-                       [40,    1107, 588]])   #  "I really like"]
-
-targets = torch.tensor([[3626, 6100, 345  ],  # [" effort moves you",
-                        [1107,  588, 11311]]) #  " really like chocolate"]
-
-with torch.no_grad():
-    logits = model(inputs)
-
-probas = torch.softmax(logits, dim=-1) # Probability of each token in vocabulary
-print(probas.shape) # Shape: (batch_size, num_tokens, vocab_size)
-
-token_ids = torch.argmax(probas, dim=-1, keepdim=True)
-print("Token IDs:\n", token_ids)
-
-print(f"Targets batch 1: {token_ids_to_text(targets[0], tokenizer)}")
-print(f"Outputs batch 1: {token_ids_to_text(token_ids[0].flatten(), tokenizer)}")
-
-text_idx = 0
-target_probas_1 = probas[text_idx, [0, 1, 2], targets[text_idx]]
-print("Text 1:", target_probas_1)
-
-text_idx = 1
-target_probas_2 = probas[text_idx, [0, 1, 2], targets[text_idx]]
-print("Text 2:", target_probas_2)
-
-# Compute logarithm of all token probabilities
-log_probas = torch.log(torch.cat((target_probas_1, target_probas_2)))
-print(log_probas)
-
-# Calculate the average probability for each token
-avg_log_probas = torch.mean(log_probas)
-print(avg_log_probas)
-
-## CORSS ENTROPY LOSS ##
-neg_avg_log_probas = avg_log_probas * -1
-print(neg_avg_log_probas)
-
-## Previous steps can be made using the "cross_entropy" function in PyTorch ##
-
-# Logits have shape (batch_size, num_tokens, vocab_size)
-print("Logits shape:", logits.shape)
-
-# Targets have shape (batch_size, num_tokens)
-print("Targets shape:", targets.shape)
-
-# Before using cross_entropy we want to flatten these tensors by combining them over the batch dimensions
-logits_flat = logits.flatten(0, 1)
-targets_flat = targets.flatten()
-
-print("Flattened logits:", logits_flat.shape)
-print("Flattened targets:", targets_flat.shape)
-
-loss = torch.nn.functional.cross_entropy(logits_flat, targets_flat)
-print(loss)
-
-## PERPLEXITY ##
-perplexity = torch.exp(loss)
-print(perplexity)
+TRAIN_CONTEXT = 256
 
 
-file_path = "../data/the_verdict.txt"
-url = "https://raw.githubusercontent.com/rasbt/LLMs-from-scratch/main/ch02/01_main-chapter-code/the-verdict.txt"
+def pretrain(test_mode):
+    config = dict(GPT_CONFIG_124M, context_length=TRAIN_CONTEXT)
+    if test_mode:
+        config.update(emb_dim=12, n_heads=2, n_layers=1)
+    torch.manual_seed(123)
+    model = GPTModel(config)
+    print("Parameters:", sum(p.numel() for p in model.parameters()))
+    model.eval()
 
-if not os.path.exists(file_path):
-    response = requests.get(url, timeout=30)
-    response.raise_for_status()
-    text_data = response.text
-    with open(file_path, "w", encoding="utf-8") as file:
-        file.write(text_data)
-else:
-    with open(file_path, "r", encoding="utf-8") as file:
-        text_data = file.read()
+    start_context = "Every effort moves you"
+    tokenizer = tiktoken.get_encoding("gpt2")
 
-total_characters = len(text_data)
-total_tokens = len(tokenizer.encode(text_data))
+    token_ids = generate_text_simple(
+        model=model,
+        idx=text_to_token_ids(start_context, tokenizer),
+        max_new_tokens=10,
+        context_size=config["context_length"]
+    )
 
-print("Characters:", total_characters)
-print("Tokens:", total_tokens)
+    print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
 
-# Train/validation ratio
-train_ratio = 0.90
-split_idx = int(train_ratio * len(text_data))
-train_data = text_data[:split_idx]
-val_data = text_data[split_idx:]
+    inputs = torch.tensor([[16833, 3626, 6100],   # ["every effort moves",
+                           [40,    1107, 588]])   #  "I really like"]
 
+    targets = torch.tensor([[3626, 6100, 345  ],  # [" effort moves you",
+                            [1107,  588, 11311]]) #  " really like chocolate"]
 
-torch.manual_seed(123)
+    with torch.no_grad():
+        logits = model(inputs)
 
-train_loader = create_dataloader_v1(
-    train_data,
-    batch_size=2,
-    max_length=GPT_CONFIG_124M["context_length"],
-    stride=GPT_CONFIG_124M["context_length"],
-    drop_last=True,
-    shuffle=True,
-    num_workers=0
-)
+    probas = torch.softmax(logits, dim=-1) # Probability of each token in vocabulary
+    print(probas.shape) # Shape: (batch_size, num_tokens, vocab_size)
 
-val_loader = create_dataloader_v1(
-    val_data,
-    batch_size=2,
-    max_length=GPT_CONFIG_124M["context_length"],
-    stride=GPT_CONFIG_124M["context_length"],
-    drop_last=False,
-    shuffle=False,
-    num_workers=0
-)
+    token_ids = torch.argmax(probas, dim=-1, keepdim=True)
+    print("Token IDs:\n", token_ids)
 
-# Sanity check
+    print(f"Targets batch 1: {token_ids_to_text(targets[0], tokenizer)}")
+    print(f"Outputs batch 1: {token_ids_to_text(token_ids[0].flatten(), tokenizer)}")
 
-if total_tokens * (train_ratio) < GPT_CONFIG_124M["context_length"]:
-    print("Not enough tokens for the training loader. "
-          "Try to lower the `GPT_CONFIG_124M['context_length']` or "
-          "increase the `training_ratio`")
+    text_idx = 0
+    target_probas_1 = probas[text_idx, [0, 1, 2], targets[text_idx]]
+    print("Text 1:", target_probas_1)
 
-if total_tokens * (1-train_ratio) < GPT_CONFIG_124M["context_length"]:
-    print("Not enough tokens for the validation loader. "
-          "Try to lower the `GPT_CONFIG_124M['context_length']` or "
-          "decrease the `training_ratio`")
+    text_idx = 1
+    target_probas_2 = probas[text_idx, [0, 1, 2], targets[text_idx]]
+    print("Text 2:", target_probas_2)
 
-print("Train loader:")
-for x, y in train_loader:
-    print(x.shape, y.shape)
+    # Compute logarithm of all token probabilities
+    log_probas = torch.log(torch.cat((target_probas_1, target_probas_2)))
+    print(log_probas)
 
-print("\nValidation loader:")
-for x, y in val_loader:
-    print(x.shape, y.shape)
+    # Calculate the average probability for each token
+    avg_log_probas = torch.mean(log_probas)
+    print(avg_log_probas)
 
-train_tokens = 0
-for input_batch, target_batch in train_loader:
-    train_tokens += input_batch.numel()
+    ## CORSS ENTROPY LOSS ##
+    neg_avg_log_probas = avg_log_probas * -1
+    print(neg_avg_log_probas)
 
-val_tokens = 0
-for input_batch, target_batch in val_loader:
-    val_tokens += input_batch.numel()
+    ## Previous steps can be made using the "cross_entropy" function in PyTorch ##
 
-print("Training tokens:", train_tokens)
-print("Validation tokens:", val_tokens)
-print("All tokens:", train_tokens + val_tokens)
+    # Logits have shape (batch_size, num_tokens, vocab_size)
+    print("Logits shape:", logits.shape)
+
+    # Targets have shape (batch_size, num_tokens)
+    print("Targets shape:", targets.shape)
+
+    # Before using cross_entropy we want to flatten these tensors by combining them over the batch dimensions
+    logits_flat = logits.flatten(0, 1)
+    targets_flat = targets.flatten()
+
+    print("Flattened logits:", logits_flat.shape)
+    print("Flattened targets:", targets_flat.shape)
+
+    loss = torch.nn.functional.cross_entropy(logits_flat, targets_flat)
+    print(loss)
+
+    ## PERPLEXITY ##
+    perplexity = torch.exp(loss)
+    print(perplexity)
 
 
-if torch.cuda.is_available():
-    device = torch.device("cuda")
-elif torch.backends.mps.is_available():
-    # Use PyTorch 2.9 or newer for stable mps results
-    major, minor = map(int, torch.__version__.split(".")[:2])
-    if (major, minor) >= (2, 9):
-        device = torch.device("mps")
+    text_data = (Path(__file__).resolve().parents[1] / "data/the_verdict.txt").read_text(encoding="utf-8")
+    total_characters = len(text_data)
+    total_tokens = len(tokenizer.encode(text_data))
+
+    print("Characters:", total_characters)
+    print("Tokens:", total_tokens)
+
+    # Train/validation ratio
+    train_ratio = 0.90
+    split_idx = int(train_ratio * len(text_data))
+    train_data = text_data[:split_idx]
+    val_data = text_data[split_idx:]
+
+
+    torch.manual_seed(123)
+
+    train_loader = create_dataloader_v1(
+        train_data,
+        batch_size=2,
+        max_length=config["context_length"],
+        stride=config["context_length"],
+        drop_last=True,
+        shuffle=True,
+        num_workers=0
+    )
+
+    val_loader = create_dataloader_v1(
+        val_data,
+        batch_size=2,
+        max_length=config["context_length"],
+        stride=config["context_length"],
+        drop_last=False,
+        shuffle=False,
+        num_workers=0
+    )
+
+    print("Train loader:")
+    for x, y in train_loader:
+        print(x.shape, y.shape)
+
+    print("\nValidation loader:")
+    for x, y in val_loader:
+        print(x.shape, y.shape)
+
+    train_tokens = 0
+    for input_batch, target_batch in train_loader:
+        train_tokens += input_batch.numel()
+
+    val_tokens = 0
+    for input_batch, target_batch in val_loader:
+        val_tokens += input_batch.numel()
+
+    print("Training tokens:", train_tokens)
+    print("Validation tokens:", val_tokens)
+    print("All tokens:", train_tokens + val_tokens)
+
+
+    if test_mode:
+        device = torch.device('cpu')
+    elif torch.cuda.is_available():
+        device = torch.device("cuda")
+    elif torch.backends.mps.is_available():
+        # Use PyTorch 2.9 or newer for stable mps results
+        major, minor = map(int, torch.__version__.split(".")[:2])
+        if (major, minor) >= (2, 9):
+            device = torch.device("mps")
+        else:
+            device = torch.device("cpu")
     else:
         device = torch.device("cpu")
-else:
-    device = torch.device("cpu")
 
 
-print(f"Using {device} device.")
+    print(f"Using {device} device.")
 
 
-model.to(device) # no assignment model = model.to(device) necessary for nn.Module classes
+    model.to(device) # no assignment model = model.to(device) necessary for nn.Module classes
 
 
-torch.manual_seed(123) # For reproducibility due to the shuffling in the data loader
+    torch.manual_seed(123) # For reproducibility due to the shuffling in the data loader
 
-with torch.no_grad(): # Disable gradient tracking for efficiency because we are not training, yet
-    train_loss = calc_loss_loader(train_loader, model, device)
-    val_loss = calc_loss_loader(val_loader, model, device)
+    with torch.no_grad(): # Disable gradient tracking for efficiency because we are not training, yet
+        train_loss = calc_loss_loader(train_loader, model, device)
+        val_loss = calc_loss_loader(val_loader, model, device)
 
-print("Training loss:", train_loss)
-print("Validation loss:", val_loss)
-
-
-# Note:
-# Uncomment the following code to calculate the execution time
-# import time
-# start_time = time.time()
-
-torch.manual_seed(123)
-model = GPTModel(GPT_CONFIG_124M)
-model.to(device)
-optimizer = torch.optim.AdamW(model.parameters(), lr=0.0004, weight_decay=0.1)
-
-num_epochs = 10
-train_losses, val_losses, tokens_seen = train_model_simple(
-    model, train_loader, val_loader, optimizer, device,
-    num_epochs=num_epochs, eval_freq=5, eval_iter=5,
-    start_context="Every effort moves you", tokenizer=tokenizer
-)
-
-# Note:
-# Uncomment the following code to show the execution time
-# end_time = time.time()
-# execution_time_minutes = (end_time - start_time) / 60
-# print(f"Training completed in {execution_time_minutes:.2f} minutes.")
-
-epochs_tensor = torch.linspace(0, num_epochs, len(train_losses))
-plot_losses(epochs_tensor, tokens_seen, train_losses, val_losses)
+    print("Training loss:", train_loss)
+    print("Validation loss:", val_loss)
 
 
-# NEW: use CPU here as inference is cheap with 
-# this model and to ensure readers get same results in the
-# remaining sections of this book
-inference_device = torch.device("cpu")
+    optimizer = torch.optim.AdamW(model.parameters(), lr=0.0004, weight_decay=0.1)
 
-model.to(inference_device)
-model.eval()
+    num_epochs = 1 if test_mode else 10
+    train_losses, val_losses, tokens_seen = train_model_simple(
+        model, train_loader, val_loader, optimizer, device,
+        num_epochs=num_epochs, eval_freq=5, eval_iter=5,
+        start_context="Every effort moves you", tokenizer=tokenizer
+    )
 
-tokenizer = tiktoken.get_encoding("gpt2")
+    model.eval()
+    with torch.no_grad():
+        print("Final train loss:", calc_loss_loader(train_loader, model, device))
+        print("Final validation loss:", calc_loss_loader(val_loader, model, device))
 
-token_ids = generate_text_simple(
-    model=model,
-    idx=text_to_token_ids("Every effort moves you", tokenizer).to(inference_device),
-    max_new_tokens=25,
-    context_size=GPT_CONFIG_124M["context_length"]
-)
+    epochs_tensor = torch.linspace(0, num_epochs, len(train_losses))
+    plot_losses(epochs_tensor, tokens_seen, train_losses, val_losses)
 
-print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
 
-vocab = { 
-    "closer": 0,
-    "every": 1, 
-    "effort": 2, 
-    "forward": 3,
-    "inches": 4,
-    "moves": 5, 
-    "pizza": 6,
-    "toward": 7,
-    "you": 8,
-} 
+    # NEW: use CPU here as inference is cheap with
+    # this model and to ensure readers get same results in the
+    # remaining sections of this book
+    inference_device = torch.device("cpu")
 
-inverse_vocab = {v: k for k, v in vocab.items()}
+    model.to(inference_device)
+    model.eval()
 
-# Suppose input is "every effort moves you", and the LLM
-# returns the following logits for the next token:
-next_token_logits = torch.tensor(
-    [4.51, 0.89, -1.90, 6.75, 1.63, -1.62, -1.89, 6.28, 1.79]
-)
+    tokenizer = tiktoken.get_encoding("gpt2")
 
-probas = torch.softmax(next_token_logits, dim=0)
-next_token_id = torch.argmax(probas).item()
+    token_ids = generate_text_simple(
+        model=model,
+        idx=text_to_token_ids("Every effort moves you", tokenizer).to(inference_device),
+        max_new_tokens=25,
+        context_size=config["context_length"]
+    )
 
-# The next generated token is then as follows:
-print(inverse_vocab[next_token_id])
+    print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
 
-torch.manual_seed(123)
-next_token_id = torch.multinomial(probas, num_samples=1).item()
-print(inverse_vocab[next_token_id])
+    vocab = {
+        "closer": 0,
+        "every": 1,
+        "effort": 2,
+        "forward": 3,
+        "inches": 4,
+        "moves": 5,
+        "pizza": 6,
+        "toward": 7,
+        "you": 8,
+    }
 
-def print_sampled_tokens(probas):
-    torch.manual_seed(123) # Manual seed for reproducibility
-    sample = [torch.multinomial(probas, num_samples=1).item() for i in range(1_000)]
-    sampled_ids = torch.bincount(torch.tensor(sample), minlength=len(probas))
-    for i, freq in enumerate(sampled_ids):
-        print(f"{freq} x {inverse_vocab[i]}")
+    inverse_vocab = {v: k for k, v in vocab.items()}
 
-print_sampled_tokens(probas)
+    # Suppose input is "every effort moves you", and the LLM
+    # returns the following logits for the next token:
+    next_token_logits = torch.tensor(
+        [4.51, 0.89, -1.90, 6.75, 1.63, -1.62, -1.89, 6.28, 1.79]
+    )
 
-def softmax_with_temperature(logits, temperature):
-    scaled_logits = logits / temperature
-    return torch.softmax(scaled_logits, dim=0)
+    probas = torch.softmax(next_token_logits, dim=0)
+    next_token_id = torch.argmax(probas).item()
 
-# Temperature values
-temperatures = [1, 0.1, 5]  # Original, higher confidence, and lower confidence
+    # The next generated token is then as follows:
+    print(inverse_vocab[next_token_id])
 
-# Calculate scaled probabilities
-scaled_probas = [softmax_with_temperature(next_token_logits, T) for T in temperatures]
+    torch.manual_seed(123)
+    next_token_id = torch.multinomial(probas, num_samples=1).item()
+    print(inverse_vocab[next_token_id])
 
-# Plotting
-x = torch.arange(len(vocab))
-bar_width = 0.15
+    def print_sampled_tokens(probas):
+        torch.manual_seed(123) # Manual seed for reproducibility
+        sample = [torch.multinomial(probas, num_samples=1).item() for i in range(1_000)]
+        sampled_ids = torch.bincount(torch.tensor(sample), minlength=len(probas))
+        for i, freq in enumerate(sampled_ids):
+            print(f"{freq} x {inverse_vocab[i]}")
 
-fig, ax = plt.subplots(figsize=(5, 3))
-for i, T in enumerate(temperatures):
-    rects = ax.bar(x + i * bar_width, scaled_probas[i], bar_width, label=f'Temperature = {T}')
+    print_sampled_tokens(probas)
 
-ax.set_ylabel('Probability')
-ax.set_xticks(x)
-ax.set_xticklabels(vocab.keys(), rotation=90)
-ax.legend()
+    def softmax_with_temperature(logits, temperature):
+        scaled_logits = logits / temperature
+        return torch.softmax(scaled_logits, dim=0)
 
-plt.tight_layout()
-plt.savefig("temperature-plot.pdf")
-plt.show()
+    # Temperature values
+    temperatures = [1, 0.1, 5]  # Original, higher confidence, and lower confidence
 
-print_sampled_tokens(scaled_probas[1])
-print_sampled_tokens(scaled_probas[2])
+    # Calculate scaled probabilities
+    scaled_probas = [softmax_with_temperature(next_token_logits, T) for T in temperatures]
 
-top_k = 3
-top_logits, top_pos = torch.topk(next_token_logits, top_k)
+    # Plotting
+    x = torch.arange(len(vocab))
+    bar_width = 0.15
 
-print("Top logits:", top_logits)
-print("Top positions:", top_pos)
+    fig, ax = plt.subplots(figsize=(5, 3))
+    for i, T in enumerate(temperatures):
+        rects = ax.bar(x + i * bar_width, scaled_probas[i], bar_width, label=f'Temperature = {T}')
 
-new_logits = torch.where(
-    condition=next_token_logits < top_logits[-1],
-    input=torch.tensor(float("-inf")), 
-    other=next_token_logits
-)
+    ax.set_ylabel('Probability')
+    ax.set_xticks(x)
+    ax.set_xticklabels(vocab.keys(), rotation=90)
+    ax.legend()
 
-print(new_logits)
+    plt.tight_layout()
+    plt.savefig("temperature-plot.pdf")
+    plt.show()
 
-topk_probas = torch.softmax(new_logits, dim=0)
-print(topk_probas)
+    print_sampled_tokens(scaled_probas[1])
+    print_sampled_tokens(scaled_probas[2])
 
-torch.manual_seed(123)
+    top_k = 3
+    top_logits, top_pos = torch.topk(next_token_logits, top_k)
 
-token_ids = generate(
-    model=model,
-    idx=text_to_token_ids("Every effort moves you", tokenizer).to(inference_device),
-    max_new_tokens=15,
-    context_size=GPT_CONFIG_124M["context_length"],
-    top_k=25,
-    temperature=1.4
-)
+    print("Top logits:", top_logits)
+    print("Top positions:", top_pos)
 
-print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
+    new_logits = torch.where(
+        condition=next_token_logits < top_logits[-1],
+        input=torch.tensor(float("-inf")),
+        other=next_token_logits
+    )
 
-torch.save(model.state_dict(), "model.pth")
+    print(new_logits)
 
-model = GPTModel(GPT_CONFIG_124M)
+    topk_probas = torch.softmax(new_logits, dim=0)
+    print(topk_probas)
 
-if torch.cuda.is_available():
-    device = torch.device("cuda")
-elif torch.backends.mps.is_available():
-    # Use PyTorch 2.9 or newer for stable mps results
-    major, minor = map(int, torch.__version__.split(".")[:2])
-    if (major, minor) >= (2, 9):
-        device = torch.device("mps")
-else:
-    device = torch.device("cpu")
+    torch.manual_seed(123)
 
-print("Device:", device)
+    token_ids = generate(
+        model=model,
+        idx=text_to_token_ids("Every effort moves you", tokenizer).to(inference_device),
+        max_new_tokens=15,
+        context_size=config["context_length"],
+        top_k=25,
+        temperature=1.4
+    )
 
-model.load_state_dict(torch.load("model.pth", map_location=device, weights_only=True))
-model.eval();
+    print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
 
-torch.save({
-    "model_state_dict": model.state_dict(),
-    "optimizer_state_dict": optimizer.state_dict(),
-    }, 
-    "model_and_optimizer.pth"
-)
+    save_and_restore(model, optimizer, config)
 
-checkpoint = torch.load("model_and_optimizer.pth", weights_only=True)
 
-model = GPTModel(GPT_CONFIG_124M)
-model.load_state_dict(checkpoint["model_state_dict"])
+def pretrained():
+    tokenizer = tiktoken.get_encoding("gpt2")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    _, params = download_and_load_gpt2(model_size="124M", models_dir="gpt2")
+    config = dict(GPT_CONFIG_124M, qkv_bias=True, drop_rate=0.0)
+    gpt = GPTModel(config)
+    load_weights_into_gpt(gpt, params)
+    gpt.to(device).eval()
+    print("Loaded GPT-2 124M parameters:", sum(p.numel() for p in gpt.parameters()))
+    torch.manual_seed(123)
 
-optimizer = torch.optim.AdamW(model.parameters(), lr=0.0005, weight_decay=0.1)
-optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-model.train();
+    token_ids = generate(
+        model=gpt,
+        idx=text_to_token_ids("Every effort moves you", tokenizer).to(device),
+        max_new_tokens=25,
+        context_size=config["context_length"],
+        top_k=50,
+        temperature=1.5
+    )
 
-print("TensorFlow version:", version("tensorflow"))
-print("tqdm version:", version("tqdm"))
+    print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
 
-settings, params = download_and_load_gpt2(model_size="124M", models_dir="gpt2")
 
-print("Settings:", settings)
-print("Parameter dictionary keys:", params.keys())
-print(params["wte"])
-print("Token embedding weight tensor dimensions:", params["wte"].shape)
-
-# Define model configurations in a dictionary for compactness
-model_configs = {
-    "gpt2-small (124M)": {"emb_dim": 768, "n_layers": 12, "n_heads": 12},
-    "gpt2-medium (355M)": {"emb_dim": 1024, "n_layers": 24, "n_heads": 16},
-    "gpt2-large (774M)": {"emb_dim": 1280, "n_layers": 36, "n_heads": 20},
-    "gpt2-xl (1558M)": {"emb_dim": 1600, "n_layers": 48, "n_heads": 25},
-}
-
-# Copy the base configuration and update with specific model settings
-model_name = "gpt2-small (124M)"  # Example model name
-NEW_CONFIG = GPT_CONFIG_124M.copy()
-NEW_CONFIG.update(model_configs[model_name])
-NEW_CONFIG.update({"context_length": 1024, "qkv_bias": True})
-
-gpt = GPTModel(NEW_CONFIG)
-gpt.eval();
-
-load_weights_into_gpt(gpt, params)
-gpt.to(device);
-
-torch.manual_seed(123)
-
-token_ids = generate(
-    model=gpt,
-    idx=text_to_token_ids("Every effort moves you", tokenizer).to(device),
-    max_new_tokens=25,
-    context_size=NEW_CONFIG["context_length"],
-    top_k=50,
-    temperature=1.5
-)
-
-print("Output text:\n", token_ids_to_text(token_ids, tokenizer))
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--test_mode", action="store_true", help="One small CPU epoch, no pretrained weights")
+    modes.add_argument("--pretrained-only", action="store_true", help="Only load and sample GPT-2 124M")
+    args = parser.parse_args()
+    if not args.pretrained_only:
+        pretrain(args.test_mode)
+    if not args.test_mode:
+        pretrained()

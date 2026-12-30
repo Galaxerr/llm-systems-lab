@@ -21,7 +21,7 @@ from gpt import (
 
 @pytest.fixture
 def cfg():
-    return GPT_CONFIG_124M
+    return dict(GPT_CONFIG_124M, vocab_size=64, context_length=8, emb_dim=16, n_heads=2, n_layers=2)
 
 
 def test_layernorm_matches_pytorch():
@@ -249,3 +249,13 @@ def test_load_weights_into_gpt():
     with torch.no_grad():
         logits = model(torch.tensor([[1, 2, 3, 4]]))
     assert logits.shape == (1, 4, small_cfg["vocab_size"])
+
+def test_batched_top_k_and_staggered_eos():
+    def logits(idx):
+        scores = torch.zeros(2, 1, 5)
+        scores[0, 0, 0 if idx.size(1) == 1 else 3] = 9
+        scores[1, 0, 2 if idx.size(1) < 3 else 0] = 4
+        return scores
+
+    tokens = generate(logits, torch.tensor([[1], [1]]), 5, 8, top_k=1, eos_id=0)
+    assert tokens.tolist() == [[1, 0, 0], [1, 2, 2]]
