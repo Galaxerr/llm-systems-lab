@@ -1,4 +1,5 @@
-# Copyright (c) Sebastian Raschka under Apache License 2.0 (see LICENSE.txt).
+# Modified for LLM Systems Lab. See THIRD_PARTY_NOTICES.md for sources and changes.
+# Copyright (c) Sebastian Raschka under Apache License 2.0 (see LICENSE).
 # Source for "Build a Large Language Model From Scratch"
 #   - https://www.manning.com/books/build-a-large-language-model-from-scratch
 # Code: https://github.com/rasbt/LLMs-from-scratch

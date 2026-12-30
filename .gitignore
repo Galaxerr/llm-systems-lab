@@ -30,3 +30,17 @@ models/
 *.ckpt
 *.safetensors
 experiments/results/
+
+# Local experiment inputs and outputs
+gpt2/
+*.ckpt.*
+sms_spam_collection/
+sms_spam_collection.zip
+train.csv
+validation.csv
+test.csv
+instruction-data*.json
+*-plot.pdf
+.aws/
+.agents/
+.codex/

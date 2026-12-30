@@ -1,3 +1,5 @@
+# Modified for LLM Systems Lab. See THIRD_PARTY_NOTICES.md for sources and changes.
+# Copyright 2023-2026 Sebastian Raschka (Apache-2.0, see LICENSE).
 """Reusable decoder-only GPT components from Chapter 4.
 
 The educational walkthroughs live in experiments/; correctness tests in tests/.

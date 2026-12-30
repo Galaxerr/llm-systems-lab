@@ -1,3 +1,5 @@
+# Modified for LLM Systems Lab. See THIRD_PARTY_NOTICES.md for sources and changes.
+# Copyright 2023-2026 Sebastian Raschka (Apache-2.0, see LICENSE).
 """Chapter 2 + 3: run a forward pass from text through multi-head attention.
 
 This is not training and does not generate text. No parameters are optimized.

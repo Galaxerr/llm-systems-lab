@@ -1,3 +1,5 @@
+# Modified for LLM Systems Lab. See THIRD_PARTY_NOTICES.md for sources and changes.
+# Copyright 2023-2026 Sebastian Raschka (Apache-2.0, see LICENSE).
 """Chapter 3 attention modules, adapted from Raschka's LLMs-from-scratch.
 
 Upstream: https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/ch03.ipynb

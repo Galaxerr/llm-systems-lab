@@ -1,3 +1,5 @@
+# Modified for LLM Systems Lab. See THIRD_PARTY_NOTICES.md for sources and changes.
+# Copyright 2023-2026 Sebastian Raschka (Apache-2.0, see LICENSE).
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 import torch
