@@ -10,18 +10,18 @@ Book citation: https://github.com/rasbt/LLMs-from-scratch/blob/main/CITATION.cff
 
 This project reorganizes and adapts the educational implementations from:
 
-- `ch02/01_main-chapter-code/ch02.ipynb`
-- `ch02/01_main-chapter-code/dataloader.ipynb`
-- `ch03/01_main-chapter-code/ch03.ipynb`
-- `ch03/01_main-chapter-code/multihead-attention.ipynb`
+- [ch02/01_main-chapter-code/ch02.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/ch02.ipynb)
+- [ch02/01_main-chapter-code/dataloader.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch02/01_main-chapter-code/dataloader.ipynb)
+- [ch03/01_main-chapter-code/ch03.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/ch03.ipynb)
+- [ch03/01_main-chapter-code/multihead-attention.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/multihead-attention.ipynb)
 - [Chapter 4 GPT implementation](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch04/01_main-chapter-code/ch04.ipynb)
-- `ch05/01_main-chapter-code/ch05.ipynb`
-- `ch05/01_main-chapter-code/gpt_download.py`
-- `ch06/01_main-chapter-code/ch06.ipynb`
-- `ch06/01_main-chapter-code/gpt_class_finetune.py`
-- `ch07/01_main-chapter-code/ch07.ipynb`
-- `ch07/01_main-chapter-code/gpt_instruction_finetuning.py`
-- `ch07/01_main-chapter-code/ollama_evaluate.py`
+- [ch05/01_main-chapter-code/ch05.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/01_main-chapter-code/ch05.ipynb)
+- [ch05/01_main-chapter-code/gpt_download.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/01_main-chapter-code/gpt_download.py)
+- [ch06/01_main-chapter-code/ch06.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch06/01_main-chapter-code/ch06.ipynb)
+- [ch06/01_main-chapter-code/gpt_class_finetune.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch06/01_main-chapter-code/gpt_class_finetune.py)
+- [ch07/01_main-chapter-code/ch07.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch07/01_main-chapter-code/ch07.ipynb)
+- [ch07/01_main-chapter-code/gpt_instruction_finetuning.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch07/01_main-chapter-code/gpt_instruction_finetuning.py)
+- [ch07/01_main-chapter-code/ollama_evaluate.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch07/01_main-chapter-code/ollama_evaluate.py)
 
 Changes include restructuring the code into importable modules, supporting batched attention in introductory examples, explicit input validation, embedding demonstrations, runnable experiment scripts, and new local tests/documentation. The architecture and original tutorial approach are credited to the book and its authorship; these changes are not a claim of algorithmic invention.
 
